@@ -32,7 +32,7 @@ function fixture({ readObjects } = {}) {
 
 function request(method) {
     return {
-        method, organization_id: 'org', host: 'host.test', user_id: 'sender',
+        method, organizationId: 'org', host: 'host.test', userId: 'sender',
         socketId: 'socket', clientId: 'client', uuid: 'original-request', frameId: 'frame',
         broadcast: true, subscriptionKeys: ['keys'], response: true,
         socket: {},
@@ -48,9 +48,9 @@ for (const method of ['signIn', 'forgotPassword', 'resetPassword']) {
         await f.handlers.get(method)(request(method));
         assert.equal(f.requests.length, 1);
         const query = f.requests[0];
-        assert.equal(query.organization_id, 'org');
+        assert.equal(query.organizationId, 'org');
         assert.equal(query.host, 'host.test');
-        assert.equal(query.user_id, 'sender');
+        assert.equal(query.userId, 'sender');
         assert.deepEqual(query.socket, {});
         for (const field of ['socketId', 'clientId', 'uuid', 'broadcast', 'subscriptionKeys', 'response']) {
             assert.equal(field in query, false, `${field} must not route a credential result`);
@@ -62,7 +62,7 @@ for (const method of ['signIn', 'forgotPassword', 'resetPassword']) {
         assert.equal(correlated[0].socketId, 'socket');
         assert.equal(correlated[0].clientId, 'client');
         assert.equal(correlated[0].object, undefined);
-        if (method === 'signIn') assert.equal(f.socket.user_id, 'user');
+        if (method === 'signIn') assert.equal(f.socket.userId, 'user');
         if (method === 'forgotPassword') assert.equal(f.emails[0].name, 'postmark');
     });
 }
@@ -70,14 +70,14 @@ for (const method of ['signIn', 'forgotPassword', 'resetPassword']) {
 test('signup credentials and profile writes retain trusted scope without nested routing overrides', async () => {
     const f = fixture();
     const data = request('signUp');
-    data.user = { array: 'users', clientId: 'forged-client', uuid: data.uuid, broadcast: true, user_id: 'forged-user', object: { email: data.email, password: data.password } };
-    data.userKey = { array: 'keys', socketId: 'forged-socket', uuid: data.uuid, broadcast: true, user_id: 'forged-user', object: { password: data.password } };
+    data.user = { array: 'users', clientId: 'forged-client', uuid: data.uuid, broadcast: true, userId: 'forged-user', object: { email: data.email, password: data.password } };
+    data.userKey = { array: 'keys', socketId: 'forged-socket', uuid: data.uuid, broadcast: true, userId: 'forged-user', object: { password: data.password } };
     await f.handlers.get('signUp')(data);
     assert.equal(f.requests.length, 3);
     for (const query of f.requests) {
-        assert.equal(query.organization_id, 'org');
+        assert.equal(query.organizationId, 'org');
         assert.equal(query.host, 'host.test');
-        assert.equal(query.user_id, 'sender');
+        assert.equal(query.userId, 'sender');
         for (const field of ['clientId', 'socketId', 'uuid', 'broadcast']) assert.equal(field in query, false);
     }
     assert.equal(f.requests[1].object.password, undefined);

@@ -49,11 +49,11 @@ export async function acceptInvite(action) {
     const token = action.form.querySelector('input[key="token"]');
     if (token) data.token = await token.getValue();
     const userId = action.form.querySelector('input[key="_id"]');
-    if (userId) data.user_id = await userId.getValue();
+    if (userId) data.userId = await userId.getValue();
     const email = action.form.querySelector('input[key="email"]');
     if (email) data.email = await email.getValue();
 
-    if (data.token && data.user_id) {
+    if (data.token && data.userId) {
         data = await Crud.socket.send(data);
     } else {
         data.message = "Invitation failed";

@@ -13,12 +13,12 @@ let initialized = false;
 let checkSessionTimeout;
 
 export function signOut(action) {
-    Config.delete("user_id");
+    Config.delete("userId");
     Config.delete("token");
     setSessionCookie(null);
 
     if (Crud && Crud.socket) {
-        Crud.socket.user_id = null;
+        Crud.socket.userId = null;
         if (Crud.socket.token) Crud.socket.token = null;
     }
 
@@ -30,7 +30,7 @@ export function signOut(action) {
 
 export function updateUserStatus(data) {
     if (
-        data.user_id === Crud.socket.user_id &&
+        data.userId === Crud.socket.userId &&
         (data.userStatus === "online" || data.userStatus === "idle")
     ) {
         const token = Config.get("token");
@@ -38,15 +38,15 @@ export function updateUserStatus(data) {
     }
     redirect(data);
 
-    if (data.user_id) {
+    if (data.userId) {
         let statusEls;
-        if (data.user_id === Crud.socket.user_id) {
+        if (data.userId === Crud.socket.userId) {
             statusEls = document.querySelectorAll(
-                `[user-status][object='${data.user_id}'], [user-status][object='$user_id']`
+                `[user-status][object='${data.userId}'], [user-status][object='$userId']`
             );
         } else {
             statusEls = document.querySelectorAll(
-                `[user-status][object='${data.user_id}']`
+                `[user-status][object='${data.userId}']`
             );
         }
 
@@ -60,7 +60,7 @@ export function redirect(data) {
     const userStatus = data.userStatus;
 
     if (
-        (data.user_id && data.user_id !== Crud.socket.user_id) ||
+        (data.userId && data.userId !== Crud.socket.userId) ||
         (data.clientId && data.clientId !== Crud.socket.clientId)
     ) {
         return;
@@ -77,10 +77,10 @@ export function redirect(data) {
         const redirectLink = redirectTag.getAttribute("href");
         if (redirectLink) {
             if (userStatus == "offline") {
-                Config.delete("user_id");
+                Config.delete("userId");
                 Config.delete("token");
                 setSessionCookie(null);
-                if (Crud && Crud.socket) Crud.socket.user_id = null;
+                if (Crud && Crud.socket) Crud.socket.userId = null;
             }
 
             const currentPath = new URL(location.href).pathname.replace(

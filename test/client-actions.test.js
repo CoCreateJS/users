@@ -180,7 +180,7 @@ for (const name of Object.keys(featureFiles)) {
             const response = {
                 success,
                 message: "Server message",
-                user_id: "user-1",
+                userId: "user-1",
                 token: "session"
             };
             const { actions, notifications, config } = setup(name, response);
@@ -192,7 +192,7 @@ for (const name of Object.keys(featureFiles)) {
                 end: (detail) => {
                     ended++;
                     assert.equal(detail.success, true);
-                    if (name === "signIn") assert.equal(config.get("user_id"), "user-1");
+                    if (name === "signIn") assert.equal(config.get("userId"), "user-1");
                     assert.equal(notifications.length, 1);
                 },
                 abort: () => aborted++

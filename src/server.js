@@ -28,7 +28,7 @@ let server;
 function connectionFields(data) {
     return {
         host: data.host,
-        organization_id: data.organization_id,
+        organizationId: data.organizationId,
         clientId: data.clientId,
         socketId: data.socketId
     };
@@ -77,7 +77,7 @@ async function signUp(data) {
             method: "signUp",
             success: false,
             message: "signUp failed",
-            organization_id: data.organization_id,
+            organizationId: data.organizationId,
             uuid: data.uuid
         };
 
@@ -93,9 +93,9 @@ async function signUp(data) {
 
         const keyCheck = await server.db.execute({
             method: "db.object.read",
-            organization_id: data.organization_id,
+            organizationId: data.organizationId,
             host: data.host,
-            user_id: data.user_id,
+            userId: data.userId,
             array: "keys",
             filter: {
                 limit: 1,
@@ -134,8 +134,8 @@ async function signUp(data) {
                 ...data.user,
                 method: "db.object.create",
                 host: data.host,
-                user_id: data.user_id,
-                organization_id: data.organization_id
+                userId: data.userId,
+                organizationId: data.organizationId
             });
             let userResult = await server.db.execute(userRequest);
 
@@ -147,8 +147,8 @@ async function signUp(data) {
                     ...data.userKey,
                     method: "db.object.create",
                     host: data.host,
-                    user_id: data.user_id,
-                    organization_id: data.organization_id,
+                    userId: data.userId,
+                    organizationId: data.organizationId,
                     object: {
                         ...data.userKey.object,
                         type: "password",
@@ -202,7 +202,7 @@ async function signIn(data) {
             success: false,
             message: "signIn failed",
             userStatus: "offline",
-            organization_id: data.organization_id,
+            organizationId: data.organizationId,
             uuid: data.uuid
         };
 
@@ -211,7 +211,7 @@ async function signIn(data) {
             console.warn("[@cocreate/users] sign-in lookup failed", {
                 reason: "database_lookup_failed",
                 errorCode: result.errorCode,
-                organization_id: data.organization_id,
+                organizationId: data.organizationId,
                 host: result.host || data.host,
                 storage: result.storage ?? data.storage,
                 database: result.database ?? data.database
@@ -247,7 +247,7 @@ async function signIn(data) {
                     console.warn("[@cocreate/users] sign-in lookup failed", {
                         reason: "database_lookup_failed",
                         errorCode: emailResult.errorCode,
-                        organization_id: data.organization_id,
+                        organizationId: data.organizationId,
                         host: emailResult.host || result.host || data.host,
                         storage: emailResult.storage ?? result.storage ?? data.storage,
                         database: emailResult.database ?? result.database ?? data.database
@@ -269,7 +269,7 @@ async function signIn(data) {
 
             console.warn("[@cocreate/users] sign-in rejected", {
                 reason,
-                organization_id: data.organization_id,
+                organizationId: data.organizationId,
                 host: result.host || data.host,
                 storage: response.storage,
                 database: response.database
@@ -281,10 +281,10 @@ async function signIn(data) {
             result.object[0].uuid &&
             server.authenticate
         ) {
-            const user_id = result.object[0].key;
+            const userId = result.object[0].key;
             const token = server.authenticate.encodeToken(
-                data.organization_id,
-                user_id,
+                data.organizationId,
+                userId,
                 data.clientId,
                 data.host
             );
@@ -292,18 +292,18 @@ async function signIn(data) {
             if (token && token !== "null") {
                 const session = await server.authenticate.decodeToken(
                     token,
-                    data.organization_id,
+                    data.organizationId,
                     data.clientId,
                     data.host
                 );
                 const socket = server.socket?.get(data.socketId);
                 if (!socket) throw new Error("Unable to find the active socket for sign-in");
-                socket.user_id = user_id;
+                socket.userId = userId;
                 socket.expires = session.expires;
                 response.success = true;
                 response.message = "signIn successful";
                 response.userStatus = "online";
-                response.user_id = user_id;
+                response.userId = userId;
                 response.token = token;
             }
         }
@@ -313,9 +313,9 @@ async function signIn(data) {
             ...connectionFields(data),
             host: result.host || data.host,
             method: "updateUserStatus",
-            user_id: response.user_id,
+            userId: response.userId,
             userStatus: response.userStatus,
-            organization_id: data.organization_id
+            organizationId: data.organizationId
         });
     } catch (error) {
         console.error("signIn failed", error);
@@ -331,17 +331,17 @@ async function userStatus(data) {
     try {
         if (!server || !server.db) return;
 
-        if (data.user_id && data.userStatus) {
+        if (data.userId && data.userStatus) {
             let targetArray = "users"; // default fallback
             let keyData = await server.db.execute({
                 method: "db.object.read",
                 host: data.host,
                 array: "keys",
                 filter: {
-                    query: { key: data.user_id },
+                    query: { key: data.userId },
                     limit: 1
                 },
-                organization_id: data.organization_id
+                organizationId: data.organizationId
             });
 
             if (keyData && keyData.object && keyData.object.length > 0 && keyData.object[0].array) {
@@ -350,7 +350,7 @@ async function userStatus(data) {
 
             data.array = targetArray;
             data["object"] = {
-                ...documentSelector(data.user_id),
+                ...documentSelector(data.userId),
                 userStatus: data.userStatus
             };
 
@@ -361,22 +361,22 @@ async function userStatus(data) {
                 ...connectionFields(data),
                 method: "updateUserStatus",
                 host: data.host,
-                user_id: data.user_id,
+                userId: data.userId,
                 clientId: data.clientId,
                 userStatus: data.userStatus,
                 token: data.token,
-                organization_id: data.organization_id
+                organizationId: data.organizationId
             });
         } else {
             server.send({
                 ...connectionFields(data),
                 method: "updateUserStatus",
                 host: data.host,
-                user_id: data.user_id,
+                userId: data.userId,
                 userStatus: data.userStatus,
                 clientId: data.clientId,
                 token: data.token,
-                organization_id: data.organization_id
+                organizationId: data.organizationId
             });
         }
     } catch (error) {
@@ -393,7 +393,7 @@ async function checkSession(data) {
     try {
         data.method = "updateUserStatus";
 
-        if (!data.user_id) data.userStatus = "offline";
+        if (!data.userId) data.userStatus = "offline";
         else data.userStatus = "online";
 
         server.send({ ...data });
@@ -421,10 +421,10 @@ async function inviteUser(data) {
             host: data.host,
             array: "keys",
             filter: {
-                query: { key: data.user_id },
+                query: { key: data.userId },
                 limit: 1
             },
-            organization_id: data.organization_id
+            organizationId: data.organizationId
         });
 
         if (keyData && keyData.object && keyData.object.length > 0 && keyData.object[0].array) {
@@ -434,7 +434,7 @@ async function inviteUser(data) {
         data.method = "db.object.update";
         data.array = targetArray;
         data.object = {
-            ...documentSelector(data.user_id),
+            ...documentSelector(data.userId),
             "$push.invitations": inviteId,
             "$addToSet.members": data.email
         };
@@ -452,7 +452,7 @@ async function inviteUser(data) {
                 query: { email: updatedData.email },
                 limit: 1
             },
-            organization_id: updatedData.organization_id
+            organizationId: updatedData.organizationId
         });
 
         if (invitee.object && invitee.object[0]) {
@@ -471,12 +471,12 @@ async function inviteUser(data) {
 
   <p>You have been invited to join ${updatedData.name} on Yellow Oracle.</p>
 
-  <p><a href="${updatedData.origin}${updatedData.path}?email=${updatedData.email}&token=${inviteId}&user_id=${invitee}&name=${updatedData.name}" style="color: #ffffff; background-color: #FFD700; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Accept Your Invitation</a></p>
+  <p><a href="${updatedData.origin}${updatedData.path}?email=${updatedData.email}&token=${inviteId}&userId=${invitee}&name=${updatedData.name}" style="color: #ffffff; background-color: #FFD700; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Accept Your Invitation</a></p>
 
   <p>Please note, this invitation link will expire in 48 hours. We encourage you to accept it soon to begin your journey with ${updatedData.name} on Yellow Oracle.</p>
 
   <p>If the button above doesn't work, you can copy and paste the following URL into your web browser:</p>
-  <p><a href="${updatedData.origin}${updatedData.path}?email=${updatedData.email}&token=${inviteId}&user_id=${invitee}&name=${updatedData.name}">${updatedData.origin}${updatedData.path}?email=${updatedData.email}&token=${inviteId}&user_id=${invitee}&name=${updatedData.name}</a></p>
+  <p><a href="${updatedData.origin}${updatedData.path}?email=${updatedData.email}&token=${inviteId}&userId=${invitee}&name=${updatedData.name}">${updatedData.origin}${updatedData.path}?email=${updatedData.email}&token=${inviteId}&userId=${invitee}&name=${updatedData.name}</a></p>
 
   <p>If you received this invitation by mistake or have any questions, please don't hesitate to get in touch with our support team at <a href="mailto:support@${updatedData.hostname}">support@${updatedData.hostname}</a>.</p>
 
@@ -498,7 +498,7 @@ async function inviteUser(data) {
                     "Hello, \n\nWe received a request to join Yellow Oracle. Please copy and paste the invitation link directly to proceed.",
                 MessageStream: "outbound"
             },
-            organization_id: updatedData.organization_id
+            organizationId: updatedData.organizationId
         };
 
         if (server) {
@@ -511,7 +511,7 @@ async function inviteUser(data) {
             method: "inviteUser",
             success: true,
             message: "Successfully sent invite",
-            organization_id: data.organization_id,
+            organizationId: data.organizationId,
             uuid
         };
 
@@ -531,7 +531,7 @@ async function inviteUser(data) {
 async function acceptInvite(data) {
     try {
         if (!server || !server.db) return;
-        if (!data.token || !data.user_id) {
+        if (!data.token || !data.userId) {
             return;
         }
 
@@ -563,7 +563,7 @@ async function acceptInvite(data) {
             success: false,
             message:
                 "The token is invalid or has expired. However, you can still access your account. Please request a new invite to proceed, and feel free to explore the available features while you wait.",
-            organization_id: data.organization_id,
+            organizationId: data.organizationId,
             uuid
         };
 
@@ -572,7 +572,7 @@ async function acceptInvite(data) {
                 delete updatedData.filter;
                 updatedData.object = {
                     uuid: object.uuid,
-                    "$addToSet.members": updatedData.user_id
+                    "$addToSet.members": updatedData.userId
                 };
                 const finalData = await server.db.execute({ ...updatedData });
                 await server.db.execute({
@@ -580,7 +580,7 @@ async function acceptInvite(data) {
                     host: finalData.host,
                     array: "users",
                     object: {
-                        ...documentSelector(finalData.user_id),
+                        ...documentSelector(finalData.userId),
                         memberAccount: object.uuid,
                         subscription: "6571fe530c48ef6970900a82"
                     }
@@ -623,7 +623,7 @@ async function forgotPassword(data) {
             method: "forgotPassword",
             success: false,
             message: "Email does not exist",
-            organization_id: result.organization_id,
+            organizationId: result.organizationId,
             uuid: data.uuid
         };
 
@@ -667,7 +667,7 @@ async function forgotPassword(data) {
                             "Hello, \n\nWe received a request to reset the password for your account. If you did not make this request, please ignore this email. Otherwise, you can reset your password by accessing your personal recovery link directly.",
                         MessageStream: "outbound"
                     },
-                    organization_id: result.organization_id
+                    organizationId: result.organizationId
                 };
 
                 if (server) {
@@ -709,7 +709,7 @@ async function resetPassword(data) {
             method: "resetPassword",
             success: false,
             message: "Token is invalid or has expired",
-            organization_id: result.organization_id,
+            organizationId: result.organizationId,
             uuid: data.uuid
         };
 

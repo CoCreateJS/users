@@ -43,7 +43,7 @@ export async function signIn(action) {
         if (response.object && response.object[0]) {
             response.success = true;
             response.status = "success";
-            response.user_id = response.object[0].key;
+            response.userId = response.object[0].key;
         }
         signInResponse(response, action);
     } else {
@@ -56,15 +56,15 @@ export async function signIn(action) {
 }
 
 function signInResponse(data, action) {
-    let { success, message, organization_id, user_id, token } = data;
+    let { success, message, organizationId, userId, token } = data;
     if (success) {
-        Config.set("organization_id", organization_id);
+        Config.set("organizationId", organizationId);
         Config.set("host", Crud.socket.host);
-        Config.set("user_id", user_id);
+        Config.set("userId", userId);
         Config.set("token", token);
         setSessionCookie(token);
         message = message || "Successfully signed in";
-        Crud.socket.user_id = user_id;
+        Crud.socket.userId = userId;
     } else if (!message) {
         message = "The email or password you entered is incorrect";
     }
