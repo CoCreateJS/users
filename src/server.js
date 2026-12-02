@@ -21,6 +21,8 @@
 // you must obtain a commercial license from CoCreate LLC.
 // For details, visit <https://CoCreateJS.com/licenses/> or contact us at sales@CoCreateJS.com.
 
+import { documentSelector, uuid as newUuid } from '@cocreate/utils';
+
 let server;
 
 function connectionFields(data) {
@@ -37,7 +39,7 @@ function connectionFields(data) {
 function privateRequest(data) {
     const envelope = { ...data };
     for (const field of [
-        "socketId", "clientId", "uuid", "frameId", "replyOrganizationId",
+        "socketId", "clientId", "uuid", "frameId",
         "broadcast", "broadcastClient", "broadcastSender", "subscription", "subscriptionKeys",
         "server", "worker", "cluster", "primary", "serverId", "workerId", "clusterId", "response"
     ]) delete envelope[field];
@@ -65,13 +67,13 @@ async function signUp(data) {
             ? data.user.object[0]
             : data.user?.object;
         const targetEmail = userObject?.email ?? data.userKey?.object?.email;
-        const targetId = userObject?._id;
+        const targetId = userObject?.uuid ?? userObject?._id;
 
         // --- STEP 1: The Ultimate Gatekeeper Check ---
         // We look in the 'keys' array to see if this email OR this ID is already registered.
-        if (!server || !server.crud) return;
+        if (!server || !server.db) return;
 
-        const keyCheck = await server.crud.send({
+        const keyCheck = await server.db.execute({
             method: "object.read",
             organization_id: data.organization_id,
             host: data.host,
@@ -81,8 +83,8 @@ async function signUp(data) {
                 limit: 1,
                 query: {
                     $or: [
-                        { "email": targetEmail },
-                        { "key": targetId }
+                        ...(targetEmail ? [{ email: targetEmail }] : []),
+                        ...(targetId ? [{ key: targetId }] : [])
                     ]
                 }
             }
@@ -117,11 +119,11 @@ async function signUp(data) {
                 user_id: data.user_id,
                 organization_id: data.organization_id
             });
-            let userResult = await server.crud.send(userRequest);
+            let userResult = await server.db.execute(userRequest);
 
             // --- STEP 3: Create the Key ---
-            if (data.userKey && userResult.object?.[0]?._id) {
-                const resolvedUserId = userResult.object[0]._id;
+            if (data.userKey && userResult.object?.[0]?.uuid) {
+                const resolvedUserId = userResult.object[0].uuid;
 
                 const userKeyRequest = privateRequest({
                     ...data.userKey,
@@ -137,9 +139,9 @@ async function signUp(data) {
                 });
 
                 // Get the result and check for an ID to confirm success
-                let createdKey = await server.crud.send(userKeyRequest);
+                let createdKey = await server.db.execute(userKeyRequest);
 
-                if (createdKey.object?.[0]?._id) {
+                if (createdKey.object?.[0]?.uuid) {
                     response.success = true;
                     response.message = "signUp successful";
                 } else {
@@ -165,11 +167,11 @@ async function signUp(data) {
  */
 async function signIn(data) {
     try {
-        if (!server || !server.crud) return;
+        if (!server || !server.db) return;
 
         data.method = "object.read";
         data.array = "keys";
-        const result = await server.crud.send(privateRequest(data));
+        const result = await server.db.execute(privateRequest(data));
 
         let response = {
             ...connectionFields(data),
@@ -182,9 +184,44 @@ async function signIn(data) {
             uuid: data.uuid
         };
 
+        if (!result.object?.[0]) {
+            const email = data.filter?.query?.email;
+            let reason = "credentials_not_found";
+
+            if (typeof email === "string" && email) {
+                const emailResult = await server.db.execute(privateRequest({
+                    ...data,
+                    filter: {
+                        ...data.filter,
+                        query: { email },
+                        limit: 1
+                    }
+                }));
+
+                if (emailResult.object?.[0]) {
+                    reason = "password_mismatch";
+                    response.message = "Password incorrect";
+                } else {
+                    reason = "email_not_found";
+                    response.message = "Email not found";
+                }
+            } else {
+                response.message = "Credentials did not match";
+            }
+
+            // Never log the email or password; log only the failure category and DB scope.
+            console.warn("[@cocreate/users] sign-in rejected", {
+                reason,
+                organization_id: data.organization_id,
+                host: data.host,
+                storage: data.storage,
+                database: data.database
+            });
+        }
+
         if (
             result.object[0] &&
-            result.object[0]._id &&
+            result.object[0].uuid &&
             server.authenticate
         ) {
             const user_id = result.object[0].key;
@@ -235,11 +272,11 @@ async function signIn(data) {
  */
 async function userStatus(data) {
     try {
-        if (!server || !server.crud) return;
+        if (!server || !server.db) return;
 
         if (data.user_id && data.userStatus) {
             let targetArray = "users"; // default fallback
-            let keyData = await server.crud.send({
+            let keyData = await server.db.execute({
                 method: "object.read",
                 host: data.host,
                 array: "keys",
@@ -256,12 +293,12 @@ async function userStatus(data) {
 
             data.array = targetArray;
             data["object"] = {
-                _id: data.user_id,
+                ...documentSelector(data.user_id),
                 userStatus: data.userStatus
             };
 
             data.method = "object.update";
-            const updatedData = await server.crud.send({ ...data });
+            const updatedData = await server.db.execute({ ...data });
 
             server.send({
                 ...connectionFields(data),
@@ -315,14 +352,14 @@ async function checkSession(data) {
  */
 async function inviteUser(data) {
     try {
-        if (!server || !server.crud) return;
+        if (!server || !server.db) return;
 
-        const inviteId = server.crud.ObjectId().toString();
+        const inviteId = newUuid();
         let uuid = data.uuid;
         delete data.uuid;
 
         let targetArray = "users"; // default fallback
-        let keyData = await server.crud.send({
+        let keyData = await server.db.execute({
             method: "object.read",
             host: data.host,
             array: "keys",
@@ -340,7 +377,7 @@ async function inviteUser(data) {
         data.method = "object.update";
         data.array = targetArray;
         data.object = {
-            _id: data.user_id,
+            ...documentSelector(data.user_id),
             "$push.invitations": inviteId,
             "$addToSet.members": data.email
         };
@@ -348,9 +385,9 @@ async function inviteUser(data) {
         // Bypass crud.sync check to update across local clients simultaneously
         data.updateDB = true;
 
-        const updatedData = await server.crud.send({ ...data });
+        const updatedData = await server.db.execute({ ...data });
 
-        let invitee = await server.crud.send({
+        let invitee = await server.db.execute({
             method: "object.read",
             host: updatedData.host,
             array: "users",
@@ -362,7 +399,7 @@ async function inviteUser(data) {
         });
 
         if (invitee.object && invitee.object[0]) {
-            invitee = invitee.object[0]._id;
+            invitee = invitee.object[0].uuid;
         } else {
             invitee = "";
         }
@@ -436,7 +473,7 @@ async function inviteUser(data) {
  */
 async function acceptInvite(data) {
     try {
-        if (!server || !server.crud) return;
+        if (!server || !server.db) return;
         if (!data.token || !data.user_id) {
             return;
         }
@@ -460,7 +497,7 @@ async function acceptInvite(data) {
 
         data.updateDB = true;
 
-        const updatedData = await server.crud.send({ ...data });
+        const updatedData = await server.db.execute({ ...data });
 
         let response = {
             ...connectionFields(data),
@@ -474,20 +511,20 @@ async function acceptInvite(data) {
         };
 
         for (let object of updatedData.object) {
-            if (object._id) {
+            if (object.uuid) {
                 delete updatedData.filter;
                 updatedData.object = {
-                    _id: object._id,
+                    uuid: object.uuid,
                     "$addToSet.members": updatedData.user_id
                 };
-                const finalData = await server.crud.send({ ...updatedData });
-                await server.crud.send({
+                const finalData = await server.db.execute({ ...updatedData });
+                await server.db.execute({
                     method: "object.update",
                     host: finalData.host,
                     array: "users",
                     object: {
-                        _id: finalData.user_id,
-                        memberAccount: object._id,
+                        ...documentSelector(finalData.user_id),
+                        memberAccount: object.uuid,
                         subscription: "6571fe530c48ef6970900a82"
                     }
                 });
@@ -510,9 +547,9 @@ async function acceptInvite(data) {
  */
 async function forgotPassword(data) {
     try {
-        if (!server || !server.crud) return;
+        if (!server || !server.db) return;
 
-        const recoveryId = server.crud.ObjectId().toString();
+        const recoveryId = newUuid();
         data.method = "object.update";
         data.array = "keys";
         data.object = { recoveryId };
@@ -521,7 +558,7 @@ async function forgotPassword(data) {
             limit: 1
         };
 
-        const result = await server.crud.send(privateRequest(data));
+        const result = await server.db.execute(privateRequest(data));
 
         let response = {
             ...connectionFields(data),
@@ -534,7 +571,7 @@ async function forgotPassword(data) {
         };
 
         for (let object of result.object) {
-            if (object._id) {
+            if (object.uuid) {
                 response.success = true;
                 response.message = "Email Sent";
                 let htmlBody = `
@@ -596,7 +633,7 @@ async function forgotPassword(data) {
  */
 async function resetPassword(data) {
     try {
-        if (!server || !server.crud) return;
+        if (!server || !server.db) return;
         if (!data.email || !data.password || !data.token) return;
 
         data.method = "object.update";
@@ -607,7 +644,7 @@ async function resetPassword(data) {
             limit: 1
         };
 
-        const result = await server.crud.send(privateRequest(data));
+        const result = await server.db.execute(privateRequest(data));
 
         let response = {
             ...connectionFields(data),
@@ -620,7 +657,7 @@ async function resetPassword(data) {
         };
 
         for (let object of result.object) {
-            if (object._id) {
+            if (object.uuid) {
                 response.success = true;
                 response.message = "Password reset successful";
                 break;
@@ -641,8 +678,8 @@ async function resetPassword(data) {
  * @environment server
  */
 export function init(serverInstance) {
-    if (!serverInstance?.crud || !serverInstance?.on) {
-        throw new Error("[@cocreate/users] init requires a server with crud and on().");
+    if (!serverInstance?.db?.execute || !serverInstance?.on) {
+        throw new Error("[@cocreate/users] init requires a server with db.execute() and on().");
     }
 
     server = serverInstance;
