@@ -22,7 +22,7 @@ function fixture({ readObjects } = {}) {
                     : request.method === 'object.read' && !request.filter?.query?.email && request.filter?.query?.$or
                         ? []
                         : [{ _id: 'record', uuid: 'record', key: 'user', password: 'credential-secret', recoveryId: 'recovery-secret' }];
-                return { ...request, object };
+                return { ...request, success: true, storage: 'dev', database: 'app', object };
             }
         }
     };
@@ -89,7 +89,7 @@ test('signup credentials and profile writes retain trusted scope without nested 
 
 for (const [name, emailResult, expectedMessage, expectedReason] of [
     ['unknown email', [], 'Email not found', 'email_not_found'],
-    ['wrong password', [{ uuid: 'record', key: 'user' }], 'Password incorrect', 'password_mismatch']
+    ['wrong password', [{ uuid: 'record', key: 'user', recoveryId: 'recovery-secret' }], 'Password incorrect', 'password_mismatch']
 ]) {
     test(`sign-in reports ${name} without logging credentials`, async () => {
         const f = fixture({
@@ -98,24 +98,42 @@ for (const [name, emailResult, expectedMessage, expectedReason] of [
             }
         });
         const warnings = [];
+        const infos = [];
         const originalWarn = console.warn;
+        const originalInfo = console.info;
         console.warn = (...args) => warnings.push(args);
+        console.info = (...args) => infos.push(args);
         try {
             await f.handlers.get('signIn')(request('signIn'));
         } finally {
             console.warn = originalWarn;
+            console.info = originalInfo;
         }
 
         const response = f.sent.find(data => data.uuid === 'original-request');
         assert.equal(response.message, expectedMessage);
         assert.equal(response.success, false);
+        assert.equal(response.storage, 'dev');
+        assert.equal(response.database, 'app');
         assert.equal(f.requests.length, 2);
         assert.deepEqual(f.requests[1].filter.query, { email: 'user@example.test' });
         assert.equal(f.requests[1].filter.limit, 1);
+        assert.equal(f.requests[1].storage, 'dev');
+        assert.equal(f.requests[1].database, 'app');
         assert.equal(warnings.length, 1);
         assert.equal(warnings[0][1].reason, expectedReason);
         assert.equal(JSON.stringify(warnings).includes('new-password'), false);
         assert.equal(JSON.stringify(warnings).includes('"password"'), false);
         assert.equal(JSON.stringify(warnings).includes('user@example.test'), false);
+        const diagnosticLog = JSON.stringify(infos);
+        assert.match(diagnosticLog, /sign-in incoming request/);
+        assert.match(diagnosticLog, /sign-in database response/);
+        assert.match(diagnosticLog, /sign-in email lookup response/);
+        assert.match(diagnosticLog, /user@example\.test/);
+        assert.match(diagnosticLog, /"storage":"dev"/);
+        assert.match(diagnosticLog, /"database":"app"/);
+        assert.equal(diagnosticLog.includes('new-password'), false);
+        assert.equal(diagnosticLog.includes('"password":"password"'), false);
+        assert.equal(diagnosticLog.includes('recovery-secret'), false);
     });
 }

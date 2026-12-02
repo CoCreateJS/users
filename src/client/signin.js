@@ -59,7 +59,6 @@ function signInResponse(data, action) {
     let { success, message, organization_id, user_id, token } = data;
     if (success) {
         Config.set("organization_id", organization_id);
-        Config.set("key", Crud.socket.key);
         Config.set("host", Crud.socket.host);
         Config.set("user_id", user_id);
         Config.set("token", token);

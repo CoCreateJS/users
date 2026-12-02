@@ -46,6 +46,24 @@ function privateRequest(data) {
     return envelope;
 }
 
+function redactForLog(value) {
+    if (Array.isArray(value)) return value.map(redactForLog);
+    if (!value || typeof value !== "object") return value;
+
+    const redacted = {};
+    for (const [key, entry] of Object.entries(value)) {
+        const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+        redacted[key] = /(password|token|apikey|secret|authorization|cookie|connectionstring|privatekey|recoveryid)/.test(normalizedKey)
+            ? "[REDACTED]"
+            : redactForLog(entry);
+    }
+    return redacted;
+}
+
+function logSignIn(label, value) {
+    console.info(`[@cocreate/users] ${label}`, redactForLog(value));
+}
+
 /**
  * Handles the user sign-up process by performing identity validation,
  * contact record synchronization, and credential attachment.
@@ -169,13 +187,19 @@ async function signIn(data) {
     try {
         if (!server || !server.db) return;
 
+        logSignIn("sign-in incoming request", data);
         data.method = "object.read";
         data.array = "keys";
-        const result = await server.db.execute(privateRequest(data));
+        const request = privateRequest(data);
+        logSignIn("sign-in database request", request);
+        const result = await server.db.execute(request);
+        logSignIn("sign-in database response", result);
 
         let response = {
             ...connectionFields(data),
             host: result.host || data.host,
+            storage: result.storage ?? data.storage,
+            database: result.database ?? data.database,
             method: "signIn",
             success: false,
             message: "signIn failed",
@@ -184,19 +208,57 @@ async function signIn(data) {
             uuid: data.uuid
         };
 
+        if (result.success === false || result.error) {
+            response.message = "Sign-in database lookup failed";
+            console.warn("[@cocreate/users] sign-in lookup failed", {
+                reason: "database_lookup_failed",
+                errorCode: result.errorCode,
+                organization_id: data.organization_id,
+                host: result.host || data.host,
+                storage: result.storage ?? data.storage,
+                database: result.database ?? data.database
+            });
+            logSignIn("sign-in response", response);
+            server.send(response);
+            return;
+        }
+
         if (!result.object?.[0]) {
             const email = data.filter?.query?.email;
             let reason = "credentials_not_found";
 
             if (typeof email === "string" && email) {
-                const emailResult = await server.db.execute(privateRequest({
+                const emailRequest = privateRequest({
                     ...data,
+                    storage: result.storage ?? data.storage,
+                    database: result.database ?? data.database,
                     filter: {
                         ...data.filter,
                         query: { email },
                         limit: 1
                     }
-                }));
+                });
+                logSignIn("sign-in email lookup request", emailRequest);
+                const emailResult = await server.db.execute(emailRequest);
+                logSignIn("sign-in email lookup response", emailResult);
+
+                response.storage = emailResult.storage ?? response.storage;
+                response.database = emailResult.database ?? response.database;
+
+                if (emailResult.success === false || emailResult.error) {
+                    response.message = "Sign-in database lookup failed";
+                    console.warn("[@cocreate/users] sign-in lookup failed", {
+                        reason: "database_lookup_failed",
+                        errorCode: emailResult.errorCode,
+                        organization_id: data.organization_id,
+                        host: emailResult.host || result.host || data.host,
+                        storage: emailResult.storage ?? result.storage ?? data.storage,
+                        database: emailResult.database ?? result.database ?? data.database
+                    });
+                    logSignIn("sign-in response", response);
+                    server.send(response);
+                    return;
+                }
 
                 if (emailResult.object?.[0]) {
                     reason = "password_mismatch";
@@ -209,18 +271,17 @@ async function signIn(data) {
                 response.message = "Credentials did not match";
             }
 
-            // Never log the email or password; log only the failure category and DB scope.
             console.warn("[@cocreate/users] sign-in rejected", {
                 reason,
                 organization_id: data.organization_id,
-                host: data.host,
-                storage: data.storage,
-                database: data.database
+                host: result.host || data.host,
+                storage: response.storage,
+                database: response.database
             });
         }
 
         if (
-            result.object[0] &&
+            result.object?.[0] &&
             result.object[0].uuid &&
             server.authenticate
         ) {
@@ -251,6 +312,7 @@ async function signIn(data) {
             }
         }
 
+        logSignIn("sign-in response", response);
         server.send(response);
         server.send({
             ...connectionFields(data),
