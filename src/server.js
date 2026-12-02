@@ -151,6 +151,7 @@ async function signUp(data) {
                     organization_id: data.organization_id,
                     object: {
                         ...data.userKey.object,
+                        type: "password",
                         key: resolvedUserId,
                         email: targetEmail
                     }

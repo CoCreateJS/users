@@ -38,7 +38,7 @@ export async function signUp(action) {
         method: "db.object.create",
         array: "keys",
         object: {
-            type: "user",
+            type: "password",
             key: userObject._id,
             roles: userObject.roles || [userObject["roles[]"]],
             email: credentials.email,
