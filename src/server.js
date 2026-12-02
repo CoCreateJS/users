@@ -92,7 +92,7 @@ async function signUp(data) {
         if (!server || !server.db) return;
 
         const keyCheck = await server.db.execute({
-            method: "object.read",
+            method: "db.object.read",
             organization_id: data.organization_id,
             host: data.host,
             user_id: data.user_id,
@@ -132,7 +132,7 @@ async function signUp(data) {
 
             const userRequest = privateRequest({
                 ...data.user,
-                method: "object.create",
+                method: "db.object.create",
                 host: data.host,
                 user_id: data.user_id,
                 organization_id: data.organization_id
@@ -145,7 +145,7 @@ async function signUp(data) {
 
                 const userKeyRequest = privateRequest({
                     ...data.userKey,
-                    method: "object.create",
+                    method: "db.object.create",
                     host: data.host,
                     user_id: data.user_id,
                     organization_id: data.organization_id,
@@ -187,13 +187,10 @@ async function signIn(data) {
     try {
         if (!server || !server.db) return;
 
-        logSignIn("sign-in incoming request", data);
-        data.method = "object.read";
+        data.method = "db.object.read";
         data.array = "keys";
         const request = privateRequest(data);
-        logSignIn("sign-in database request", request);
         const result = await server.db.execute(request);
-        logSignIn("sign-in database response", result);
 
         let response = {
             ...connectionFields(data),
@@ -218,7 +215,6 @@ async function signIn(data) {
                 storage: result.storage ?? data.storage,
                 database: result.database ?? data.database
             });
-            logSignIn("sign-in response", response);
             server.send(response);
             return;
         }
@@ -255,7 +251,6 @@ async function signIn(data) {
                         storage: emailResult.storage ?? result.storage ?? data.storage,
                         database: emailResult.database ?? result.database ?? data.database
                     });
-                    logSignIn("sign-in response", response);
                     server.send(response);
                     return;
                 }
@@ -312,7 +307,6 @@ async function signIn(data) {
             }
         }
 
-        logSignIn("sign-in response", response);
         server.send(response);
         server.send({
             ...connectionFields(data),
@@ -339,7 +333,7 @@ async function userStatus(data) {
         if (data.user_id && data.userStatus) {
             let targetArray = "users"; // default fallback
             let keyData = await server.db.execute({
-                method: "object.read",
+                method: "db.object.read",
                 host: data.host,
                 array: "keys",
                 filter: {
@@ -359,7 +353,7 @@ async function userStatus(data) {
                 userStatus: data.userStatus
             };
 
-            data.method = "object.update";
+            data.method = "db.object.update";
             const updatedData = await server.db.execute({ ...data });
 
             server.send({
@@ -422,7 +416,7 @@ async function inviteUser(data) {
 
         let targetArray = "users"; // default fallback
         let keyData = await server.db.execute({
-            method: "object.read",
+            method: "db.object.read",
             host: data.host,
             array: "keys",
             filter: {
@@ -436,7 +430,7 @@ async function inviteUser(data) {
             targetArray = keyData.object[0].array;
         }
 
-        data.method = "object.update";
+        data.method = "db.object.update";
         data.array = targetArray;
         data.object = {
             ...documentSelector(data.user_id),
@@ -450,7 +444,7 @@ async function inviteUser(data) {
         const updatedData = await server.db.execute({ ...data });
 
         let invitee = await server.db.execute({
-            method: "object.read",
+            method: "db.object.read",
             host: updatedData.host,
             array: "users",
             filter: {
@@ -543,7 +537,7 @@ async function acceptInvite(data) {
         let uuid = data.uuid;
         delete data.uuid;
 
-        data.method = "object.update";
+        data.method = "db.object.update";
         data.array = "users";
         data.object = {
             "$pull.invitations": data.token,
@@ -581,7 +575,7 @@ async function acceptInvite(data) {
                 };
                 const finalData = await server.db.execute({ ...updatedData });
                 await server.db.execute({
-                    method: "object.update",
+                    method: "db.object.update",
                     host: finalData.host,
                     array: "users",
                     object: {
@@ -612,7 +606,7 @@ async function forgotPassword(data) {
         if (!server || !server.db) return;
 
         const recoveryId = newUuid();
-        data.method = "object.update";
+        data.method = "db.object.update";
         data.array = "keys";
         data.object = { recoveryId };
         data.filter = {
@@ -698,7 +692,7 @@ async function resetPassword(data) {
         if (!server || !server.db) return;
         if (!data.email || !data.password || !data.token) return;
 
-        data.method = "object.update";
+        data.method = "db.object.update";
         data.array = "keys";
         data.object = { password: data.password, recoveryId: "" };
         data.filter = {

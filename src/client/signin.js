@@ -24,7 +24,7 @@ export async function signIn(action) {
     }
 
     const request = {
-        method: "object.read",
+        method: "db.object.read",
         array: "keys",
         filter: { query }
     };

@@ -19,7 +19,7 @@ function fixture({ readObjects } = {}) {
                 requests.push(request);
                 const object = readObjects
                     ? readObjects(request)
-                    : request.method === 'object.read' && !request.filter?.query?.email && request.filter?.query?.$or
+                    : request.method === 'db.object.read' && !request.filter?.query?.email && request.filter?.query?.$or
                         ? []
                         : [{ _id: 'record', uuid: 'record', key: 'user', password: 'credential-secret', recoveryId: 'recovery-secret' }];
                 return { ...request, success: true, storage: 'dev', database: 'app', object };
@@ -126,8 +126,10 @@ for (const [name, emailResult, expectedMessage, expectedReason] of [
         assert.equal(JSON.stringify(warnings).includes('"password"'), false);
         assert.equal(JSON.stringify(warnings).includes('user@example.test'), false);
         const diagnosticLog = JSON.stringify(infos);
-        assert.match(diagnosticLog, /sign-in incoming request/);
-        assert.match(diagnosticLog, /sign-in database response/);
+        assert.doesNotMatch(diagnosticLog, /sign-in incoming request/);
+        assert.doesNotMatch(diagnosticLog, /sign-in response/);
+        assert.doesNotMatch(diagnosticLog, /sign-in database request/);
+        assert.doesNotMatch(diagnosticLog, /sign-in database response/);
         assert.match(diagnosticLog, /sign-in email lookup response/);
         assert.match(diagnosticLog, /user@example\.test/);
         assert.match(diagnosticLog, /"storage":"dev"/);
