@@ -19,7 +19,7 @@ function fixture({ readObjects } = {}) {
                 requests.push(request);
                 const object = readObjects
                     ? readObjects(request)
-                    : request.method === 'db.object.read' && !request.filter?.query?.email && request.filter?.query?.$or
+                    : request.execute === 'db.object.read' && !request.filter?.query?.email && request.filter?.query?.$or
                         ? []
                         : [{ _id: 'record', uuid: 'record', key: 'user', password: 'credential-secret', recoveryId: 'recovery-secret' }];
                 return { ...request, success: true, storage: 'dev', database: 'app', object };

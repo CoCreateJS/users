@@ -111,7 +111,7 @@ export function redirect(data) {
 export function initSession() {
     if (document.querySelector("[session]")) {
         Crud.socket.send({
-            method: "checkSession",
+            execute: "checkSession",
             broadcast: false,
             broadcastSender: false,
             broadcastClient: false
@@ -123,7 +123,7 @@ function checkSession() {
     clearTimeout(checkSessionTimeout);
     checkSessionTimeout = setTimeout(() => {
         Crud.socket.send({
-            method: "checkSession",
+            execute: "checkSession",
             broadcast: false,
             broadcastClient: false
         });

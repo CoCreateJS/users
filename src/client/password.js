@@ -26,7 +26,7 @@ export async function forgotPassword(action) {
     if (path) path = await path.getValue();
 
     const response = await Crud.socket.send({
-        method: "forgotPassword",
+        execute: "forgotPassword",
         email,
         from,
         origin,
@@ -37,7 +37,7 @@ export async function forgotPassword(action) {
 }
 
 export async function resetPassword(action) {
-    const data = { method: "resetPassword" };
+    const data = { execute: "resetPassword" };
     const email = action.form.querySelector('input[key="email"]');
     if (email) data.email = await email.getValue();
     else throw new Error("A email field is required");

@@ -29,7 +29,7 @@ export async function inviteUser(action) {
     if (path) path = await path.getValue();
 
     const response = await Crud.socket.send({
-        method: "inviteUser",
+        execute: "inviteUser",
         name,
         email,
         from,
@@ -42,7 +42,7 @@ export async function inviteUser(action) {
 
 export async function acceptInvite(action) {
     let data = {
-        method: "acceptInvite",
+        execute: "acceptInvite",
         success: false
     };
 

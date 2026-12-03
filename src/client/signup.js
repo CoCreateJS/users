@@ -35,7 +35,7 @@ export async function signUp(action) {
     }
 
     const userKey = {
-        method: "db.object.create",
+        execute: "db.object.create",
         array: "keys",
         object: {
             type: "password",
@@ -54,7 +54,7 @@ export async function signUp(action) {
         !window.navigator.onLine ||
         Crud.socket.serverOrganization == false
     ) {
-        user.method = "db.object.create";
+        user.execute = "db.object.create";
         await Crud.send(user);
         const response = await Crud.send(userKey);
         finishAction(
@@ -66,7 +66,7 @@ export async function signUp(action) {
         );
     } else {
         const request = {
-            method: "signUp",
+            execute: "signUp",
             user,
             userKey,
             broadcastClient: false

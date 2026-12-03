@@ -24,7 +24,7 @@ export async function signIn(action) {
     }
 
     const request = {
-        method: "db.object.read",
+        execute: "db.object.read",
         array: "keys",
         filter: { query }
     };
@@ -47,7 +47,7 @@ export async function signIn(action) {
         }
         signInResponse(response, action);
     } else {
-        request.method = "signIn";
+        request.execute = "signIn";
         request.broadcastClient = false;
         delete request.storage;
         const response = await Crud.socket.send(request);

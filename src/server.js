@@ -74,7 +74,7 @@ async function signUp(data) {
     try {
         let response = {
             ...connectionFields(data),
-            method: "signUp",
+            execute: "signUp",
             success: false,
             message: "signUp failed",
             organizationId: data.organizationId,
@@ -92,7 +92,7 @@ async function signUp(data) {
         if (!server || !server.db) return;
 
         const keyCheck = await server.db.execute({
-            method: "db.object.read",
+            execute: "db.object.read",
             organizationId: data.organizationId,
             host: data.host,
             userId: data.userId,
@@ -132,7 +132,7 @@ async function signUp(data) {
 
             const userRequest = privateRequest({
                 ...data.user,
-                method: "db.object.create",
+                execute: "db.object.create",
                 host: data.host,
                 userId: data.userId,
                 organizationId: data.organizationId
@@ -145,7 +145,7 @@ async function signUp(data) {
 
                 const userKeyRequest = privateRequest({
                     ...data.userKey,
-                    method: "db.object.create",
+                    execute: "db.object.create",
                     host: data.host,
                     userId: data.userId,
                     organizationId: data.organizationId,
@@ -188,7 +188,7 @@ async function signIn(data) {
     try {
         if (!server || !server.db) return;
 
-        data.method = "db.object.read";
+        data.execute = "db.object.read";
         data.array = "keys";
         const request = privateRequest(data);
         const result = await server.db.execute(request);
@@ -198,7 +198,7 @@ async function signIn(data) {
             host: result.host || data.host,
             storage: result.storage ?? data.storage,
             database: result.database ?? data.database,
-            method: "signIn",
+            execute: "signIn",
             success: false,
             message: "signIn failed",
             userStatus: "offline",
@@ -312,7 +312,7 @@ async function signIn(data) {
         server.send({
             ...connectionFields(data),
             host: result.host || data.host,
-            method: "updateUserStatus",
+            execute: "updateUserStatus",
             userId: response.userId,
             userStatus: response.userStatus,
             organizationId: data.organizationId
@@ -334,7 +334,7 @@ async function userStatus(data) {
         if (data.userId && data.userStatus) {
             let targetArray = "users"; // default fallback
             let keyData = await server.db.execute({
-                method: "db.object.read",
+                execute: "db.object.read",
                 host: data.host,
                 array: "keys",
                 filter: {
@@ -354,12 +354,12 @@ async function userStatus(data) {
                 userStatus: data.userStatus
             };
 
-            data.method = "db.object.update";
+            data.execute = "db.object.update";
             const updatedData = await server.db.execute({ ...data });
 
             server.send({
                 ...connectionFields(data),
-                method: "updateUserStatus",
+                execute: "updateUserStatus",
                 host: data.host,
                 userId: data.userId,
                 clientId: data.clientId,
@@ -370,7 +370,7 @@ async function userStatus(data) {
         } else {
             server.send({
                 ...connectionFields(data),
-                method: "updateUserStatus",
+                execute: "updateUserStatus",
                 host: data.host,
                 userId: data.userId,
                 userStatus: data.userStatus,
@@ -391,7 +391,7 @@ async function userStatus(data) {
  */
 async function checkSession(data) {
     try {
-        data.method = "updateUserStatus";
+        data.execute = "updateUserStatus";
 
         if (!data.userId) data.userStatus = "offline";
         else data.userStatus = "online";
@@ -417,7 +417,7 @@ async function inviteUser(data) {
 
         let targetArray = "users"; // default fallback
         let keyData = await server.db.execute({
-            method: "db.object.read",
+            execute: "db.object.read",
             host: data.host,
             array: "keys",
             filter: {
@@ -431,7 +431,7 @@ async function inviteUser(data) {
             targetArray = keyData.object[0].array;
         }
 
-        data.method = "db.object.update";
+        data.execute = "db.object.update";
         data.array = targetArray;
         data.object = {
             ...documentSelector(data.userId),
@@ -445,7 +445,7 @@ async function inviteUser(data) {
         const updatedData = await server.db.execute({ ...data });
 
         let invitee = await server.db.execute({
-            method: "db.object.read",
+            execute: "db.object.read",
             host: updatedData.host,
             array: "users",
             filter: {
@@ -487,7 +487,7 @@ async function inviteUser(data) {
 `;
 
         let email = {
-            method: "postmark.sendEmail",
+            execute: "postmark.sendEmail",
             host: updatedData.host,
             postmark: {
                 From: updatedData.from,
@@ -508,7 +508,7 @@ async function inviteUser(data) {
         let response = {
             ...connectionFields(data),
             host: updatedData.host || data.host,
-            method: "inviteUser",
+            execute: "inviteUser",
             success: true,
             message: "Successfully sent invite",
             organizationId: data.organizationId,
@@ -538,7 +538,7 @@ async function acceptInvite(data) {
         let uuid = data.uuid;
         delete data.uuid;
 
-        data.method = "db.object.update";
+        data.execute = "db.object.update";
         data.array = "users";
         data.object = {
             "$pull.invitations": data.token,
@@ -559,7 +559,7 @@ async function acceptInvite(data) {
         let response = {
             ...connectionFields(data),
             host: updatedData.host || data.host,
-            method: "acceptInvite",
+            execute: "acceptInvite",
             success: false,
             message:
                 "The token is invalid or has expired. However, you can still access your account. Please request a new invite to proceed, and feel free to explore the available features while you wait.",
@@ -576,7 +576,7 @@ async function acceptInvite(data) {
                 };
                 const finalData = await server.db.execute({ ...updatedData });
                 await server.db.execute({
-                    method: "db.object.update",
+                    execute: "db.object.update",
                     host: finalData.host,
                     array: "users",
                     object: {
@@ -607,7 +607,7 @@ async function forgotPassword(data) {
         if (!server || !server.db) return;
 
         const recoveryId = newUuid();
-        data.method = "db.object.update";
+        data.execute = "db.object.update";
         data.array = "keys";
         data.object = { recoveryId };
         data.filter = {
@@ -620,7 +620,7 @@ async function forgotPassword(data) {
         let response = {
             ...connectionFields(data),
             host: result.host || data.host,
-            method: "forgotPassword",
+            execute: "forgotPassword",
             success: false,
             message: "Email does not exist",
             organizationId: result.organizationId,
@@ -656,7 +656,7 @@ async function forgotPassword(data) {
 </html>
 `;
                 let email = {
-                    method: "postmark.sendEmail",
+                    execute: "postmark.sendEmail",
                     host: result.host,
                     postmark: {
                         From: result.from,
@@ -693,7 +693,7 @@ async function resetPassword(data) {
         if (!server || !server.db) return;
         if (!data.email || !data.password || !data.token) return;
 
-        data.method = "db.object.update";
+        data.execute = "db.object.update";
         data.array = "keys";
         data.object = { password: data.password, recoveryId: "" };
         data.filter = {
@@ -706,7 +706,7 @@ async function resetPassword(data) {
         let response = {
             ...connectionFields(data),
             host: result.host || data.host,
-            method: "resetPassword",
+            execute: "resetPassword",
             success: false,
             message: "Token is invalid or has expired",
             organizationId: result.organizationId,
