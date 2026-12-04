@@ -106,7 +106,7 @@ document.querySelectorAll(clientSelector).forEach(loadElement);
 
 const CoCreateUser = {
     organizationId: async () =>
-        (await import("@cocreate/crud/client")).crudClient.socket.organizationId(),
+        window.CoCreate.socket.organizationId(),
     init: () =>
         import(/* webpackChunkName: "users-session" */ "./session.js").then(
             (module) => module.init()

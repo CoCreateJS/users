@@ -1,5 +1,4 @@
 import Actions from "@cocreate/actions";
-import { crudClient as Crud } from '@cocreate/crud/client';
 import Elements from "@cocreate/elements";
 import { render } from "@cocreate/render";
 
@@ -47,16 +46,16 @@ export async function signUp(action) {
         }
     };
 
-    const socket = await Crud.socket.getSockets();
+    const socket = await window.CoCreate.socket.getSockets();
     if (
         !socket[0] ||
         !socket[0].connected ||
         !window.navigator.onLine ||
-        Crud.socket.serverOrganization == false
+        window.CoCreate.socket.serverOrganization == false
     ) {
         user.execute = "db.object.create";
-        await Crud.send(user);
-        const response = await Crud.send(userKey);
+        await window.CoCreate.db.execute(user);
+        const response = await window.CoCreate.db.execute(userKey);
         finishAction(
             action,
             {
@@ -71,7 +70,7 @@ export async function signUp(action) {
             userKey,
             broadcastClient: false
         };
-        const response = await Crud.socket.send(request);
+        const response = await window.CoCreate.socket.send(request);
         finishAction(action, response);
     }
 }

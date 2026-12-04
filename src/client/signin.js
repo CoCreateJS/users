@@ -1,5 +1,4 @@
 import Actions from "@cocreate/actions";
-import { crudClient as Crud } from '@cocreate/crud/client';
 import Config from "@cocreate/config";
 import { render } from "@cocreate/render";
 import { initSessionCookie, setSessionCookie } from "./sessionCookie.js";
@@ -29,14 +28,14 @@ export async function signIn(action) {
         filter: { query }
     };
 
-    const socket = await Crud.socket.getSockets();
+    const socket = await window.CoCreate.socket.getSockets();
     if (
         !socket[0] ||
         !socket[0].connected ||
         !window.navigator.onLine ||
-        Crud.socket.serverOrganization == false
+        window.CoCreate.socket.serverOrganization == false
     ) {
-        const response = await Crud.send(request);
+        const response = await window.CoCreate.db.execute(request);
         response.success = false;
         response.status = "signIn failed";
         response.message = "offline";
@@ -50,7 +49,7 @@ export async function signIn(action) {
         request.execute = "signIn";
         request.broadcastClient = false;
         delete request.storage;
-        const response = await Crud.socket.send(request);
+        const response = await window.CoCreate.socket.send(request);
         signInResponse(response, action);
     }
 }
@@ -59,12 +58,12 @@ function signInResponse(data, action) {
     let { success, message, organizationId, userId, token } = data;
     if (success) {
         Config.set("organizationId", organizationId);
-        Config.set("host", Crud.socket.host);
+        Config.set("host", window.CoCreate.socket.host);
         Config.set("userId", userId);
         Config.set("token", token);
         setSessionCookie(token);
         message = message || "Successfully signed in";
-        Crud.socket.userId = userId;
+        window.CoCreate.socket.userId = userId;
     } else if (!message) {
         message = "The email or password you entered is incorrect";
     }

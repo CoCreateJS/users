@@ -1,5 +1,4 @@
 import Actions from "@cocreate/actions";
-import { crudClient as Crud } from '@cocreate/crud/client';
 import { render } from "@cocreate/render";
 
 const successMessages = {
@@ -25,7 +24,7 @@ export async function forgotPassword(action) {
     let path = action.form.querySelector('input[key="path"]');
     if (path) path = await path.getValue();
 
-    const response = await Crud.socket.send({
+    const response = await window.CoCreate.socket.send({
         execute: "forgotPassword",
         email,
         from,
@@ -50,7 +49,7 @@ export async function resetPassword(action) {
     if (token) data.token = await token.getValue();
     else throw new Error("A token field is required");
 
-    const response = await Crud.socket.send(data);
+    const response = await window.CoCreate.socket.send(data);
     finishAction(action, response);
 }
 

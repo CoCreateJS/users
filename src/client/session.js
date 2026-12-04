@@ -1,6 +1,5 @@
 import Actions from "@cocreate/actions";
 import Observer from "@cocreate/observer";
-import { crudClient as Crud } from '@cocreate/crud/client';
 import Config from "@cocreate/config";
 import { render } from "@cocreate/render";
 import { initSessionCookie, setSessionCookie } from "./sessionCookie.js";
@@ -17,9 +16,9 @@ export function signOut(action) {
     Config.delete("token");
     setSessionCookie(null);
 
-    if (Crud && Crud.socket) {
-        Crud.socket.userId = null;
-        if (Crud.socket.token) Crud.socket.token = null;
+    if (window.CoCreate?.socket) {
+        window.CoCreate.socket.userId = null;
+        if (window.CoCreate.socket.token) window.CoCreate.socket.token = null;
     }
 
     finishAction(action, {
@@ -30,7 +29,7 @@ export function signOut(action) {
 
 export function updateUserStatus(data) {
     if (
-        data.userId === Crud.socket.userId &&
+        data.userId === window.CoCreate.socket.userId &&
         (data.userStatus === "online" || data.userStatus === "idle")
     ) {
         const token = Config.get("token");
@@ -40,7 +39,7 @@ export function updateUserStatus(data) {
 
     if (data.userId) {
         let statusEls;
-        if (data.userId === Crud.socket.userId) {
+        if (data.userId === window.CoCreate.socket.userId) {
             statusEls = document.querySelectorAll(
                 `[user-status][object='${data.userId}'], [user-status][object='$userId']`
             );
@@ -60,8 +59,8 @@ export function redirect(data) {
     const userStatus = data.userStatus;
 
     if (
-        (data.userId && data.userId !== Crud.socket.userId) ||
-        (data.clientId && data.clientId !== Crud.socket.clientId)
+        (data.userId && data.userId !== window.CoCreate.socket.userId) ||
+        (data.clientId && data.clientId !== window.CoCreate.socket.clientId)
     ) {
         return;
     }
@@ -80,7 +79,7 @@ export function redirect(data) {
                 Config.delete("userId");
                 Config.delete("token");
                 setSessionCookie(null);
-                if (Crud && Crud.socket) Crud.socket.userId = null;
+                if (window.CoCreate?.socket) window.CoCreate.socket.userId = null;
             }
 
             const currentPath = new URL(location.href).pathname.replace(
@@ -110,7 +109,11 @@ export function redirect(data) {
 
 export function initSession() {
     if (document.querySelector("[session]")) {
-        Crud.socket.send({
+        if (!window.CoCreate?.socket) {
+            document.addEventListener("socketLoaded", initSession, { once: true });
+            return;
+        }
+        window.CoCreate.socket.send({
             execute: "checkSession",
             broadcast: false,
             broadcastSender: false,
@@ -122,7 +125,11 @@ export function initSession() {
 function checkSession() {
     clearTimeout(checkSessionTimeout);
     checkSessionTimeout = setTimeout(() => {
-        Crud.socket.send({
+        if (!window.CoCreate?.socket) {
+            document.addEventListener("socketLoaded", checkSession, { once: true });
+            return;
+        }
+        window.CoCreate.socket.send({
             execute: "checkSession",
             broadcast: false,
             broadcastClient: false
@@ -151,12 +158,23 @@ function finishAction(action, response = {}) {
     if (success) action.end(response);
 }
 
+let listening = false;
+function initSocket() {
+    if (listening) return;
+    if (!window.CoCreate?.socket) {
+        document.addEventListener("socketLoaded", initSocket, { once: true });
+        return;
+    }
+    window.CoCreate.socket.listen("updateUserStatus", updateUserStatus);
+    listening = true;
+}
+
 export function init() {
     if (initialized) return;
     initialized = true;
 
     initSessionCookie();
-    Crud.listen("updateUserStatus", updateUserStatus);
+    initSocket();
     Actions.init({
         name: "signOut",
         endEvent: "signOut",
@@ -189,5 +207,5 @@ export default {
     updateUserStatus,
     redirect,
     initSession,
-    initSocket: () => Crud.listen("updateUserStatus", updateUserStatus)
+    initSocket
 };
