@@ -46,18 +46,18 @@
     }
   },
   "dependencies": {
-    "@cocreate/actions": "^2.0.1",
-    "@cocreate/config": "^2.0.1",
-    "@cocreate/crud": "^0.0.0-stage",
-    "@cocreate/element-prototype": "^2.0.1",
-    "@cocreate/elements": "^2.0.1",
-    "@cocreate/local-storage": "^2.0.1",
-    "@cocreate/render": "^2.0.1",
-    "@cocreate/cluster": "^3.0.0",
-    "@cocreate/utils": "^2.0.2"
+    "@cocreate/actions": "^2.0.2",
+    "@cocreate/config": "^2.0.2",
+    "@cocreate/crud": "^2.0.4",
+    "@cocreate/element-prototype": "^2.0.2",
+    "@cocreate/elements": "^2.0.2",
+    "@cocreate/local-storage": "^2.0.2",
+    "@cocreate/render": "^2.0.2",
+    "@cocreate/cluster": "^3.0.1",
+    "@cocreate/utils": "^2.0.3"
   },
   "devDependencies": {
-    "@cocreate/webpack": "^2.0.1"
+    "@cocreate/webpack": "^2.0.2"
   },
   "allowScripts": {
     "@cocreate/actions@1.21.4": true,
