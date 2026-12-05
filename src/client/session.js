@@ -11,7 +11,19 @@ const successMessages = {
 let initialized = false;
 let checkSessionTimeout;
 
-export function signOut(action) {
+export async function signOut(action) {
+    if (window.CoCreate?.socket?.send) {
+        try {
+            await window.CoCreate.socket.send({
+                execute: "signOut",
+                userId: Config.get("userId"),
+                clientId: window.CoCreate.socket.clientId,
+                token: Config.get("token")
+            });
+        } catch (error) {
+            console.warn("[@cocreate/users] Server sign-out failed", error);
+        }
+    }
     Config.delete("userId");
     Config.delete("token");
     setSessionCookie(null);

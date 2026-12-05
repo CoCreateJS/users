@@ -25,6 +25,8 @@ import { documentSelector, uuid as newUuid } from '@cocreate/utils';
 
 let server;
 
+const isClientId = value => typeof value === "string" && /^[A-Za-z0-9_-]+$/.test(value);
+
 function connectionFields(data) {
     return {
         host: data.host,
@@ -151,7 +153,7 @@ async function signUp(data) {
                     organizationId: data.organizationId,
                     object: {
                         ...data.userKey.object,
-                        type: "password",
+                        type: "user",
                         key: resolvedUserId,
                         email: targetEmail
                     }
@@ -281,25 +283,36 @@ async function signIn(data) {
             result.object[0].uuid &&
             server.authenticate
         ) {
-            const userId = result.object[0].key;
-            const token = server.authenticate.encodeToken(
-                data.organizationId,
-                userId,
-                data.clientId,
-                data.host
-            );
-
-            if (token && token !== "null") {
-                const session = await server.authenticate.decodeToken(
-                    token,
-                    data.organizationId,
-                    data.clientId,
-                    data.host
-                );
+            const userId = result.object[0].uuid;
+            const keyResult = await server.db.execute({
+                execute: "db.object.read", host: data.host,
+                organizationId: data.organizationId, array: "keys",
+                object: { uuid: userId }
+            });
+            const userKey = Array.isArray(keyResult?.object) ? keyResult.object[0] : keyResult?.object;
+            const generated = server.kms.security.generateApiKey({ prefix: "", byteLength: 32, encoding: "base64url" });
+            const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+            if (userKey?.uuid === userId && ["user", "password"].includes(userKey.type) && isClientId(data.clientId) && generated?.apiKey && generated?.hashedKey) {
+                const $set = {
+                    [`clients.${data.clientId}.session`]: { token: generated.hashedKey, expires }
+                };
+                if (userKey.type === "password") $set.type = "user";
+                const saved = await server.db.execute({
+                    execute: "db.object.update", host: data.host,
+                    organizationId: data.organizationId, array: "keys",
+                    object: { uuid: userId, $update: { $set } },
+                    filter: { query: { uuid: userId, type: { $in: ["user", "password"] } }, limit: 1 }
+                });
+                if (saved?.success === false || saved?.error || !saved?.object?.length) {
+                    response.message = "Sign-in session persistence failed";
+                    server.send(response);
+                    return;
+                }
+                const token = generated.apiKey;
                 const socket = server.socket?.get(data.socketId);
                 if (!socket) throw new Error("Unable to find the active socket for sign-in");
                 socket.userId = userId;
-                socket.expires = session.expires;
+                socket.expires = Date.parse(expires);
                 response.success = true;
                 response.message = "signIn successful";
                 response.userStatus = "online";
@@ -322,6 +335,32 @@ async function signIn(data) {
     }
 }
 
+async function signOut(data) {
+    if (!server?.db || !isClientId(data?.clientId) || !data?.userId || typeof data.token !== "string") return;
+    const session = await server.authenticate?.read({
+        organizationId: data.organizationId, host: data.host,
+        userId: data.userId, clientId: data.clientId, token: data.token
+    });
+    if (!session?.userId) return;
+    const userId = session.userId;
+    const result = await server.db.execute({
+        execute: "db.object.update", host: data.host,
+        organizationId: data.organizationId, array: "keys",
+        object: { uuid: userId, $update: { $unset: { [`clients.${data.clientId}.session`]: true } } },
+        filter: { query: { uuid: userId, type: "user" }, limit: 1 }
+    });
+    const socket = server.socket?.get(data.socketId);
+    if (socket?.userId === userId) {
+        socket.userId = null;
+        socket.expires = null;
+    }
+    server.send({
+        ...connectionFields(data), execute: "updateUserStatus",
+        userId, userStatus: "offline", organizationId: data.organizationId
+    });
+    server.send({ ...connectionFields(data), execute: "signOut", success: result?.success !== false && !result?.error });
+}
+
 /**
  * Updates dynamic user activity indicators ('online', 'offline', 'idle').
  * @private
@@ -338,19 +377,19 @@ async function userStatus(data) {
                 host: data.host,
                 array: "keys",
                 filter: {
-                    query: { key: data.userId },
+                    query: { uuid: data.userId, type: "user" },
                     limit: 1
                 },
                 organizationId: data.organizationId
             });
 
-            if (keyData && keyData.object && keyData.object.length > 0 && keyData.object[0].array) {
-                targetArray = keyData.object[0].array;
-            }
+            const identity = keyData?.object?.[0];
+            if (identity?.array) targetArray = identity.array;
+            const profileId = identity?.key ?? data.userId;
 
             data.array = targetArray;
             data["object"] = {
-                ...documentSelector(data.userId),
+                ...documentSelector(profileId),
                 userStatus: data.userStatus
             };
 
@@ -421,20 +460,20 @@ async function inviteUser(data) {
             host: data.host,
             array: "keys",
             filter: {
-                query: { key: data.userId },
+                query: { uuid: data.userId, type: "user" },
                 limit: 1
             },
             organizationId: data.organizationId
         });
 
-        if (keyData && keyData.object && keyData.object.length > 0 && keyData.object[0].array) {
-            targetArray = keyData.object[0].array;
-        }
+        const identity = keyData?.object?.[0];
+        if (identity?.array) targetArray = identity.array;
+        const profileId = identity?.key ?? data.userId;
 
         data.execute = "db.object.update";
         data.array = targetArray;
         data.object = {
-            ...documentSelector(data.userId),
+            ...documentSelector(profileId),
             "$push.invitations": inviteId,
             "$addToSet.members": data.email
         };
@@ -535,6 +574,13 @@ async function acceptInvite(data) {
             return;
         }
 
+        const identityResult = await server.db.execute({
+            execute: "db.object.read", host: data.host,
+            organizationId: data.organizationId, array: "keys",
+            object: { uuid: data.userId }
+        });
+        const profileId = identityResult?.object?.[0]?.key ?? data.userId;
+
         let uuid = data.uuid;
         delete data.uuid;
 
@@ -572,7 +618,7 @@ async function acceptInvite(data) {
                 delete updatedData.filter;
                 updatedData.object = {
                     uuid: object.uuid,
-                    "$addToSet.members": updatedData.userId
+                    "$addToSet.members": profileId
                 };
                 const finalData = await server.db.execute({ ...updatedData });
                 await server.db.execute({
@@ -580,7 +626,7 @@ async function acceptInvite(data) {
                     host: finalData.host,
                     array: "users",
                     object: {
-                        ...documentSelector(finalData.userId),
+                        ...documentSelector(profileId),
                         memberAccount: object.uuid,
                         subscription: "6571fe530c48ef6970900a82"
                     }
@@ -742,6 +788,7 @@ export function init(serverInstance) {
     server = serverInstance;
     server.on("signUp", (data) => signUp(data));
     server.on("signIn", (data) => signIn(data));
+    server.on("signOut", (data) => signOut(data));
     server.on("userStatus", (data) => userStatus(data));
     server.on("checkSession", (data) => checkSession(data));
     server.on("inviteUser", (data) => inviteUser(data));

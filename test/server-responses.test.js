@@ -13,7 +13,8 @@ function fixture({ readObjects } = {}) {
         on(name, handler) { handlers.set(name, handler); },
         emit(name, data) { emails.push({ name, data }); return true; },
         socket: { get(id) { return id === 'socket' ? socket : undefined; } },
-        authenticate: { encodeToken: () => 'session-token', decodeToken: async () => ({ expires: Date.now() + 60000 }) },
+        authenticate: { read: async () => ({ userId: 'record', expires: new Date(Date.now() + 60000).toISOString() }) },
+        kms: { security: { generateApiKey: () => ({ apiKey: 'session-token', hashedKey: 'session-hash' }) } },
         db: {
             async execute(request) {
                 requests.push(request);
@@ -21,7 +22,7 @@ function fixture({ readObjects } = {}) {
                     ? readObjects(request)
                     : request.execute === 'db.object.read' && !request.filter?.query?.email && request.filter?.query?.$or
                         ? []
-                        : [{ _id: 'record', uuid: 'record', key: 'user', password: 'credential-secret', recoveryId: 'recovery-secret' }];
+                        : [{ _id: 'record', uuid: 'record', key: 'user', type: 'user', password: 'credential-secret', recoveryId: 'recovery-secret' }];
                 return { ...request, success: true, storage: 'dev', database: 'app', object };
             }
         }
@@ -46,7 +47,7 @@ for (const method of ['signIn', 'forgotPassword', 'resetPassword']) {
     test(`${method} keeps credential CRUD private and correlates only its final response`, async () => {
         const f = fixture();
         await f.handlers.get(method)(request(method));
-        assert.equal(f.requests.length, 1);
+        assert.equal(f.requests.length, method === 'signIn' ? 3 : 1);
         const query = f.requests[0];
         assert.equal(query.organizationId, 'org');
         assert.equal(query.host, 'host.test');
@@ -57,12 +58,18 @@ for (const method of ['signIn', 'forgotPassword', 'resetPassword']) {
         }
         const correlated = f.sent.filter(data => data.uuid === 'original-request');
         assert.equal(correlated.length, 1);
-        assert.equal(correlated[0].method, method);
+        assert.equal(correlated[0].execute, method);
         assert.equal(correlated[0].success, true);
         assert.equal(correlated[0].socketId, 'socket');
         assert.equal(correlated[0].clientId, 'client');
         assert.equal(correlated[0].object, undefined);
-        if (method === 'signIn') assert.equal(f.socket.userId, 'user');
+        if (method === 'signIn') {
+            assert.equal(f.socket.userId, 'record');
+            const update = f.requests.find(request => request.execute === 'db.object.update');
+            assert.equal(update.object.$update.$set['clients.client.session'].token, 'session-hash');
+            assert.equal(Date.parse(update.object.$update.$set['clients.client.session'].expires), f.socket.expires);
+            assert.equal(f.sent.find(data => data.uuid === 'original-request').token, 'session-token');
+        }
         if (method === 'forgotPassword') assert.equal(f.emails[0].name, 'postmark');
     });
 }
@@ -82,9 +89,29 @@ test('signup credentials and profile writes retain trusted scope without nested 
     }
     assert.equal(f.requests[1].object.password, undefined);
     assert.equal(f.requests[2].object.key, 'record');
+    assert.equal(f.requests[2].object.type, 'user');
     const replies = f.sent.filter(data => data.uuid === 'original-request');
     assert.equal(replies.length, 1);
     assert.equal(replies[0].success, true);
+});
+
+test('signOut removes only the authenticated client session from the user key', async () => {
+    const f = fixture();
+    f.socket.userId = 'record';
+    await f.handlers.get('signOut')(request('signOut'));
+    const update = f.requests.find(entry => entry.execute === 'db.object.update');
+    assert.deepEqual(update.object.$update.$unset, { 'clients.client.session': true });
+    assert.equal(f.socket.userId, null);
+    assert.equal(f.sent.find(entry => entry.execute === 'signOut').success, true);
+});
+
+test('successful legacy password identity sign-in upgrades its type and stores only a client session hash', async () => {
+    const f = fixture({ readObjects: () => [{ uuid: 'record', key: 'profile', type: 'password' }] });
+    await f.handlers.get('signIn')(request('signIn'));
+    const update = f.requests.find(entry => entry.execute === 'db.object.update');
+    assert.equal(update.object.$update.$set.type, 'user');
+    assert.equal(update.object.$update.$set['clients.client.session'].token, 'session-hash');
+    assert.equal(f.sent.find(entry => entry.execute === 'signIn').token, 'session-token');
 });
 
 for (const [name, emailResult, expectedMessage, expectedReason] of [

@@ -1,5 +1,7 @@
 # CoCreate-users
 
+Server sign-in stores an opaque token hash and ISO expiration on the authenticated identity key at `clients[clientId].session`. The raw token is returned only after that targeted database update succeeds. Sign-out removes only that client's session. New identity keys use `type: "user"`; an existing `type: "password"` identity is upgraded after a successful sign-in. Older sessions on client records are not used and require sign-in again.
+
 A simple users component in vanilla javascript. Easily configured using HTML5 attributes and/or JavaScript API. Take it for a spin in our [playground!](https://CoCreateJS.com/docs/users)
 
 ![minified](https://img.badgesize.io/https://cdn.CoCreateJS.com/users/latest/CoCreate-users.min.js?style=flat-square&label=minified&color=orange)

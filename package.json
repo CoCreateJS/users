@@ -52,7 +52,7 @@
     "@cocreate/elements": "^2.0.2",
     "@cocreate/local-storage": "^2.0.2",
     "@cocreate/render": "^2.0.2",
-    "@cocreate/cluster": "^3.0.1",
+    "@cocreate/cluster": "^4.0.0",
     "@cocreate/utils": "^2.0.3"
   },
   "devDependencies": {
