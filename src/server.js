@@ -36,6 +36,14 @@ function connectionFields(data) {
     };
 }
 
+async function retireClientSockets(organizationId, clientId, userId, preserveSocketId, clearPreservedSocket = false) {
+    const invalidation = {
+        execute: 'socket.session.invalidate', organizationId, clientId,
+        userId, preserveSocketId, clearPreservedSocket, log: false
+    };
+    await server?.send?.(invalidation);
+}
+
 // Credential operations are private CRUD work. Only the final application response
 // carries the requesting client's delivery and correlation fields.
 function privateRequest(data) {
@@ -310,9 +318,11 @@ async function signIn(data) {
                 }
                 const token = generated.apiKey;
                 const socket = server.socket?.get(data.socketId);
-                if (!socket) throw new Error("Unable to find the active socket for sign-in");
-                socket.userId = userId;
-                socket.expires = Date.parse(expires);
+                await retireClientSockets(data.organizationId, data.clientId, undefined, data.socketId);
+                if (socket) {
+                    socket.userId = userId;
+                    socket.expires = Date.parse(expires);
+                }
                 response.success = true;
                 response.message = "signIn successful";
                 response.userStatus = "online";
@@ -336,29 +346,34 @@ async function signIn(data) {
 }
 
 async function signOut(data) {
-    if (!server?.db || !isClientId(data?.clientId) || !data?.userId || typeof data.token !== "string") return;
-    const session = await server.authenticate?.read({
+    if (!server?.db || !server.authenticate?.execute || !isClientId(data?.clientId) || !data?.userId || typeof data.token !== "string") return;
+    const socket = server.socket?.get(data.socketId);
+    const authPayload = {
         organizationId: data.organizationId, host: data.host,
-        userId: data.userId, clientId: data.clientId, token: data.token
-    });
-    if (!session?.userId) return;
-    const userId = session.userId;
+        userId: data.userId, clientId: data.clientId
+    };
+    await server.authenticate.execute(authPayload, data.token, socket);
+    if (!authPayload.userId) return;
+    const userId = authPayload.userId;
     const result = await server.db.execute({
         execute: "db.object.update", host: data.host,
         organizationId: data.organizationId, array: "keys",
         object: { uuid: userId, $update: { $unset: { [`clients.${data.clientId}.session`]: true } } },
         filter: { query: { uuid: userId, type: "user" }, limit: 1 }
     });
-    const socket = server.socket?.get(data.socketId);
-    if (socket?.userId === userId) {
-        socket.userId = null;
-        socket.expires = null;
+    const success = result?.success !== false && !result?.error;
+    if (success) {
+        await retireClientSockets(data.organizationId, data.clientId, userId, data.socketId, true);
+        if (socket?.userId === userId) {
+            socket.userId = null;
+            socket.expires = null;
+        }
+        server.send({
+            ...connectionFields(data), execute: "updateUserStatus",
+            userId, userStatus: "offline", organizationId: data.organizationId
+        });
     }
-    server.send({
-        ...connectionFields(data), execute: "updateUserStatus",
-        userId, userStatus: "offline", organizationId: data.organizationId
-    });
-    server.send({ ...connectionFields(data), execute: "signOut", success: result?.success !== false && !result?.error });
+    server.send({ ...connectionFields(data), execute: "signOut", success });
 }
 
 /**

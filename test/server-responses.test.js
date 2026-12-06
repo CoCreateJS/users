@@ -8,12 +8,41 @@ function fixture({ readObjects } = {}) {
     const sent = [];
     const emails = [];
     const socket = { id: 'socket' };
+    const clientSockets = new Map();
+    const deletedSockets = [];
     const server = {
-        send(data) { sent.push(data); return Promise.resolve(data); },
+        async send(data) {
+            sent.push(data);
+            if (data.execute === 'socket.session.invalidate') {
+                for (const [id, connection] of [...clientSockets]) {
+                    if (data.userId && connection.userId !== data.userId) continue;
+                    if (id === data.preserveSocketId) {
+                        if (data.clearPreservedSocket) connection.userId = connection.expires = null;
+                    } else if (connection.userId) {
+                        deletedSockets.push(id);
+                        clientSockets.delete(id);
+                    }
+                }
+            }
+            return data;
+        },
         on(name, handler) { handlers.set(name, handler); },
         emit(name, data) { emails.push({ name, data }); return true; },
-        socket: { get(id) { return id === 'socket' ? socket : undefined; } },
-        authenticate: { read: async () => ({ userId: 'record', expires: new Date(Date.now() + 60000).toISOString() }) },
+        socket: {
+            get(id) { return id === 'socket' ? socket : clientSockets.get(id); },
+            clients: { get() { return clientSockets; } },
+            delete(id) { deletedSockets.push(id); clientSockets.delete(id); }
+        },
+        authenticate: { execute: async (payload, token, authenticatedSocket) => {
+            assert.equal(token, 'recovery-secret');
+            if (payload.userId === 'sender') payload.userId = 'record';
+            else delete payload.userId;
+            if (authenticatedSocket && payload.userId) {
+                authenticatedSocket.userId = payload.userId;
+                authenticatedSocket.expires = Date.now() + 60000;
+            }
+            return payload;
+        } },
         kms: { security: { generateApiKey: () => ({ apiKey: 'session-token', hashedKey: 'session-hash' }) } },
         db: {
             async execute(request) {
@@ -98,10 +127,13 @@ test('signup credentials and profile writes retain trusted scope without nested 
 test('signOut removes only the authenticated client session from the user key', async () => {
     const f = fixture();
     f.socket.userId = 'record';
+    const otherConnection = { id: 'other-socket', clientId: 'client', userId: 'record', expires: Date.now() + 60000 };
+    f.clientSockets.set(otherConnection.id, otherConnection);
     await f.handlers.get('signOut')(request('signOut'));
     const update = f.requests.find(entry => entry.execute === 'db.object.update');
     assert.deepEqual(update.object.$update.$unset, { 'clients.client.session': true });
     assert.equal(f.socket.userId, null);
+    assert.deepEqual(f.deletedSockets, ['other-socket']);
     assert.equal(f.sent.find(entry => entry.execute === 'signOut').success, true);
 });
 
@@ -112,6 +144,16 @@ test('successful legacy password identity sign-in upgrades its type and stores o
     assert.equal(update.object.$update.$set.type, 'user');
     assert.equal(update.object.$update.$set['clients.client.session'].token, 'session-hash');
     assert.equal(f.sent.find(entry => entry.execute === 'signIn').token, 'session-token');
+});
+
+test('sign-in replacement retires other authenticated sockets for the same client', async () => {
+    const f = fixture();
+    const previousSocket = { id: 'previous-socket', clientId: 'client', userId: 'record', expires: Date.now() + 60000 };
+    f.clientSockets.set(previousSocket.id, previousSocket);
+    await f.handlers.get('signIn')(request('signIn'));
+    assert.deepEqual(f.deletedSockets, ['previous-socket']);
+    assert.equal(f.clientSockets.has(previousSocket.id), false);
+    assert.equal(f.socket.userId, 'record');
 });
 
 for (const [name, emailResult, expectedMessage, expectedReason] of [
