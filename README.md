@@ -91,3 +91,7 @@ This software is dual-licensed under the GNU Affero General Public License versi
 -   **Commercial Use**: For-profit companies and individuals intending to use this software for commercial purposes must obtain a commercial license. The commercial license is available when you sign up for an API key on our [website](https://CoCreateJS.com). This license permits proprietary use and modification of the software without the copyleft requirements of the AGPLv3. It is ideal for integrating this software into proprietary commercial products and applications.
 
 If you have not purchased a commercial license and intend to use this software for commercial purposes, you are required to sign up for an API key on our website.
+# Socket operation routing
+
+User operations are executable module handlers, not Socket event listeners. Socket routes both legacy top-level operation names and `users.<operation>` through the Users module; event subscribers observe the published message without triggering the operation a second time.
+

@@ -796,20 +796,34 @@ async function resetPassword(data) {
  * @environment server
  */
 export function init(serverInstance) {
-    if (!serverInstance?.db?.execute || !serverInstance?.on) {
-        throw new Error("[@cocreate/users] init requires a server with db.execute() and on().");
+    if (!serverInstance?.db?.execute) {
+        throw new Error("[@cocreate/users] init requires a server with db.execute().");
     }
 
     server = serverInstance;
-    server.on("signUp", (data) => signUp(data));
-    server.on("signIn", (data) => signIn(data));
-    server.on("signOut", (data) => signOut(data));
-    server.on("userStatus", (data) => userStatus(data));
-    server.on("checkSession", (data) => checkSession(data));
-    server.on("inviteUser", (data) => inviteUser(data));
-    server.on("acceptInvite", (data) => acceptInvite(data));
-    server.on("forgotPassword", (data) => forgotPassword(data));
-    server.on("resetPassword", (data) => resetPassword(data));
+    const operations = {
+        signUp,
+        signIn,
+        signOut,
+        userStatus,
+        checkSession,
+        inviteUser,
+        acceptInvite,
+        forgotPassword,
+        resetPassword
+    };
+    server.users = {
+        async execute(data) {
+            const [, operation] = String(data?.execute || "").split(".");
+            const handler = operations[operation];
+            if (!handler) throw new Error("Unknown users operation: " + data?.execute);
+            return handler(data);
+        }
+    };
+    // Keep existing top-level names routable while callers migrate to users.<operation>.
+    for (const [name, handler] of Object.entries(operations)) {
+        server[name] = { execute: payload => handler(payload) };
+    }
     return server;
 }
 

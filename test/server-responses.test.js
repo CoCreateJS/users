@@ -57,7 +57,11 @@ function fixture({ readObjects } = {}) {
         }
     };
     init(server);
-    return { handlers, requests, sent, socket, emails };
+    for (const name of ['signUp', 'signIn', 'signOut', 'userStatus', 'checkSession',
+        'inviteUser', 'acceptInvite', 'forgotPassword', 'resetPassword']) {
+        handlers.set(name, payload => server[name].execute(payload));
+    }
+    return { handlers, requests, sent, socket, emails, clientSockets, deletedSockets };
 }
 
 function request(method) {
