@@ -1,26 +1,26 @@
 import Config from "@cocreate/config";
 
-let initialized = false;
-
 export function setSessionCookie(token) {
-    let cookie = `token=${token ? encodeURIComponent(token) : ""}; Path=/; SameSite=Lax`;
-    if (window.location.protocol === "https:") cookie += "; Secure";
-    if (!token) cookie += "; Max-Age=0";
-    document.cookie = cookie;
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    const attributes = `Path=/; SameSite=Lax${secure}`;
+    const session = token ? {
+        token,
+        userId: Config.get("userId"),
+        clientId: Config.get("clientId")
+    } : {};
+
+    for (const [name, value] of Object.entries({
+        token: session.token,
+        userId: session.userId,
+        clientId: session.clientId
+    })) {
+        const cookieValue = value ? encodeURIComponent(value) : "";
+        const expires = value ? "" : "; Max-Age=0";
+        document.cookie = `${name}=${cookieValue}; ${attributes}${expires}`;
+    }
 }
 
 export function initSessionCookie() {
-    if (initialized) return;
-    initialized = true;
-
-    if (navigator.serviceWorker) {
-        navigator.serviceWorker.addEventListener("message", (event) => {
-            if (event.data?.action === "getSessionToken" && event.ports[0]) {
-                event.ports[0].postMessage({ token: Config.get("token") || null });
-            }
-        });
-    }
-
     const token = Config.get("token");
     if (token) setSessionCookie(token);
 }
