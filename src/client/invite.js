@@ -1,5 +1,5 @@
 import Actions from "@cocreate/actions";
-import { render } from "@cocreate/render";
+import { renderNotification } from "./renderNotification.js";
 
 const successMessages = {
     inviteUser: "Invitation sent",
@@ -65,18 +65,15 @@ function finishAction(action, response = {}) {
     const success = response.success === true && !response.error;
     if (!success) action.abort();
 
-    render({
-        selector: '[template~="notification"]',
-        data: {
-            type: action.name,
-            status: success ? "success" : "error",
-            message:
-                response.message ||
-                (success
-                    ? successMessages[action.name]
-                    : "Unable to complete the request. Please try again."),
-            success
-        }
+    renderNotification({
+        type: action.name,
+        status: success ? "success" : "error",
+        message:
+            response.message ||
+            (success
+                ? successMessages[action.name]
+                : "Unable to complete the request. Please try again."),
+        success
     });
 
     if (success) action.end(response);
