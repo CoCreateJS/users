@@ -162,6 +162,7 @@ async function signUp(data) {
                     object: {
                         ...data.userKey.object,
                         type: "user",
+                        userId: resolvedUserId,
                         key: resolvedUserId,
                         email: targetEmail
                     }
@@ -288,28 +289,29 @@ async function signIn(data) {
 
         if (
             result.object?.[0] &&
-            result.object[0].uuid &&
+            (result.object[0].userId || result.object[0].key) &&
             server.authenticate
         ) {
-            const userId = result.object[0].uuid;
+            const userId = result.object[0].userId ?? result.object[0].key;
             const keyResult = await server.db.execute({
                 execute: "db.object.read", host: data.host,
                 organizationId: data.organizationId, array: "keys",
-                object: { uuid: userId }
+                filter: { query: { type: { $in: ["user", "password"] }, $or: [{ userId }, { key: userId }] }, limit: 1 }
             });
             const userKey = Array.isArray(keyResult?.object) ? keyResult.object[0] : keyResult?.object;
             const generated = server.kms.security.generateApiKey({ prefix: "", byteLength: 32, encoding: "base64url" });
             const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-            if (userKey?.uuid === userId && ["user", "password"].includes(userKey.type) && isClientId(data.clientId) && generated?.apiKey && generated?.hashedKey) {
+            if ((userKey?.userId === userId || userKey?.key === userId) && ["user", "password"].includes(userKey.type) && isClientId(data.clientId) && generated?.apiKey && generated?.hashedKey) {
                 const $set = {
+                    userId,
                     [`clients.${data.clientId}.session`]: { token: generated.hashedKey, expires }
                 };
                 if (userKey.type === "password") $set.type = "user";
                 const saved = await server.db.execute({
                     execute: "db.object.update", host: data.host,
                     organizationId: data.organizationId, array: "keys",
-                    object: { uuid: userId, $update: { $set } },
-                    filter: { query: { uuid: userId, type: { $in: ["user", "password"] } }, limit: 1 }
+                    object: { $update: { $set } },
+                    filter: { query: { type: { $in: ["user", "password"] }, $or: [{ userId }, { key: userId }] }, limit: 1 }
                 });
                 if (saved?.success === false || saved?.error || !saved?.object?.length) {
                     response.message = "Sign-in session persistence failed";
@@ -322,6 +324,7 @@ async function signIn(data) {
                 if (socket) {
                     socket.userId = userId;
                     socket.expires = Date.parse(expires);
+                    socket.authenticated = true;
                 }
                 response.success = true;
                 response.message = "signIn successful";
@@ -358,8 +361,8 @@ async function signOut(data) {
     const result = await server.db.execute({
         execute: "db.object.update", host: data.host,
         organizationId: data.organizationId, array: "keys",
-        object: { uuid: userId, $update: { $unset: { [`clients.${data.clientId}.session`]: true } } },
-        filter: { query: { uuid: userId, type: "user" }, limit: 1 }
+        object: { $update: { $unset: { [`clients.${data.clientId}.session`]: true } } },
+        filter: { query: { userId, type: "user" }, limit: 1 }
     });
     const success = result?.success !== false && !result?.error;
     if (success) {
@@ -367,6 +370,8 @@ async function signOut(data) {
         if (socket?.userId === userId) {
             socket.userId = null;
             socket.expires = null;
+            socket.apiKey = null;
+            socket.authenticated = false;
         }
         server.send({
             ...connectionFields(data), execute: "updateUserStatus",
@@ -392,7 +397,7 @@ async function userStatus(data) {
                 host: data.host,
                 array: "keys",
                 filter: {
-                    query: { uuid: data.userId, type: "user" },
+                    query: { userId: data.userId, type: "user" },
                     limit: 1
                 },
                 organizationId: data.organizationId
@@ -475,7 +480,7 @@ async function inviteUser(data) {
             host: data.host,
             array: "keys",
             filter: {
-                query: { uuid: data.userId, type: "user" },
+                query: { userId: data.userId, type: "user" },
                 limit: 1
             },
             organizationId: data.organizationId
@@ -592,7 +597,7 @@ async function acceptInvite(data) {
         const identityResult = await server.db.execute({
             execute: "db.object.read", host: data.host,
             organizationId: data.organizationId, array: "keys",
-            object: { uuid: data.userId }
+            filter: { query: { userId: data.userId, type: "user" }, limit: 1 }
         });
         const profileId = identityResult?.object?.[0]?.key ?? data.userId;
 

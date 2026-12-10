@@ -42,7 +42,7 @@ export async function signIn(action) {
         if (response.object && response.object[0]) {
             response.success = true;
             response.status = "success";
-            response.userId = response.object[0].uuid;
+            response.userId = response.object[0].userId ?? response.object[0].key;
         }
         signInResponse(response, action);
     } else {

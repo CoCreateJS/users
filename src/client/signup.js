@@ -54,7 +54,12 @@ export async function signUp(action) {
         window.CoCreate.socket.serverOrganization == false
     ) {
         user.execute = "db.object.create";
-        await window.CoCreate.db.execute(user);
+        const createdUser = await window.CoCreate.db.execute(user);
+        const userId = createdUser?.object?.[0]?.uuid ?? createdUser?.object?.uuid ?? userObject.uuid ?? userObject._id;
+        if (userId !== undefined) {
+            userKey.object.userId = userId;
+            userKey.object.key = userId;
+        }
         const response = await window.CoCreate.db.execute(userKey);
         finishAction(
             action,

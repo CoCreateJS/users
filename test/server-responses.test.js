@@ -47,11 +47,13 @@ function fixture({ readObjects } = {}) {
         db: {
             async execute(request) {
                 requests.push(request);
-                const object = readObjects
+                const object = request.execute === 'db.object.create' && request.array === 'users'
+                    ? [{ uuid: 'record', _id: 'record' }]
+                    : readObjects
                     ? readObjects(request)
-                    : request.execute === 'db.object.read' && !request.filter?.query?.email && request.filter?.query?.$or
+                    : request.execute === 'db.object.read' && !request.filter?.query?.email && request.filter?.query?.$or && !request.filter?.query?.type
                         ? []
-                        : [{ _id: 'record', uuid: 'record', key: 'user', type: 'user', password: 'credential-secret', recoveryId: 'recovery-secret' }];
+                    : [{ _id: 'record', uuid: 'identity-key-record', userId: 'record', key: 'record', type: 'user', password: 'credential-secret', recoveryId: 'recovery-secret' }];
                 return { ...request, success: true, storage: 'dev', database: 'app', object };
             }
         }
@@ -99,7 +101,10 @@ for (const method of ['signIn', 'forgotPassword', 'resetPassword']) {
         if (method === 'signIn') {
             assert.equal(f.socket.userId, 'record');
             const update = f.requests.find(request => request.execute === 'db.object.update');
+            assert.equal(update.filter.query.$or[0].userId, 'record');
+            assert.equal('uuid' in update.object, false);
             assert.equal(update.object.$update.$set['clients.client.session'].token, 'session-hash');
+            assert.equal(update.object.$update.$set.userId, 'record');
             assert.equal(Date.parse(update.object.$update.$set['clients.client.session'].expires), f.socket.expires);
             assert.equal(f.sent.find(data => data.uuid === 'original-request').token, 'session-token');
         }
@@ -123,6 +128,7 @@ test('signup credentials and profile writes retain trusted scope without nested 
     assert.equal(f.requests[1].object.password, undefined);
     assert.equal(f.requests[2].object.key, 'record');
     assert.equal(f.requests[2].object.type, 'user');
+    assert.equal(f.requests[2].object.userId, 'record');
     const replies = f.sent.filter(data => data.uuid === 'original-request');
     assert.equal(replies.length, 1);
     assert.equal(replies[0].success, true);
@@ -142,7 +148,7 @@ test('signOut removes only the authenticated client session from the user key', 
 });
 
 test('successful legacy password identity sign-in upgrades its type and stores only a client session hash', async () => {
-    const f = fixture({ readObjects: () => [{ uuid: 'record', key: 'profile', type: 'password' }] });
+    const f = fixture({ readObjects: () => [{ uuid: 'identity-key-record', key: 'profile', type: 'password' }] });
     await f.handlers.get('signIn')(request('signIn'));
     const update = f.requests.find(entry => entry.execute === 'db.object.update');
     assert.equal(update.object.$update.$set.type, 'user');
