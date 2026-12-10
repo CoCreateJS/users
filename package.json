@@ -1,6 +1,6 @@
 {
   "name": "@cocreate/users",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Tenant-scoped user and session services for CoCreateServer, with browser components and database-backed identity operations for application sign-in.",
   "keywords": [
     "javascript",

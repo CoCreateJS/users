@@ -1,3 +1,17 @@
+# [3.1.0](https://github.com/CoCreateJS/users/compare/v3.0.0...v3.1.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* set user session cookies ([1acb922](https://github.com/CoCreateJS/users/commit/1acb9224d68893a12b8640bee829b4f889ab5f08))
+* update dependencies and release automation ([704715c](https://github.com/CoCreateJS/users/commit/704715cc72cc4e731c9e6eaecf0881b7bd36c34e))
+
+
+### Features
+
+* improve session and response handling ([c513467](https://github.com/CoCreateJS/users/commit/c513467fd46108ba495b39f2c06588552c86926e))
+* unify authentication session contract ([840ce70](https://github.com/CoCreateJS/users/commit/840ce70025b0fb7e3f181d458b9fa7360ee5c085))
+
 # [3.0.0](https://github.com/CoCreateJS/users/compare/v2.0.3...v3.0.0) (2026-12-04)
 
 
