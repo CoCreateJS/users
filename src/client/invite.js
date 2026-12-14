@@ -47,7 +47,7 @@ export async function acceptInvite(action) {
 
     const token = action.form.querySelector('input[key="token"]');
     if (token) data.token = await token.getValue();
-    const userId = action.form.querySelector('input[key="_id"]');
+    const userId = action.form.querySelector('input[key="uuid"]');
     if (userId) data.userId = await userId.getValue();
     const email = action.form.querySelector('input[key="email"]');
     if (email) data.email = await email.getValue();
