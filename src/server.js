@@ -95,7 +95,7 @@ async function signUp(data) {
             ? data.user.object[0]
             : data.user?.object;
         const targetEmail = userObject?.email ?? data.userKey?.object?.email;
-        const targetId = userObject?.uuid ?? userObject?._id;
+        const targetId = userObject?.uuid;
 
         // --- STEP 1: The Ultimate Gatekeeper Check ---
         // We look in the 'keys' array to see if this email OR this ID is already registered.
