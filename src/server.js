@@ -21,7 +21,7 @@
 // you must obtain a commercial license from CoCreate LLC.
 // For details, visit <https://CoCreateJS.com/licenses/> or contact us at sales@CoCreateJS.com.
 
-import { documentSelector, uuid as newUuid } from '@cocreate/utils';
+import { uuid as newUuid } from '@cocreate/utils';
 
 let server;
 
@@ -409,7 +409,7 @@ async function userStatus(data) {
 
             data.array = targetArray;
             data["object"] = {
-                ...documentSelector(profileId),
+                uuid: profileId,
                 userStatus: data.userStatus
             };
 
@@ -493,7 +493,7 @@ async function inviteUser(data) {
         data.execute = "db.object.update";
         data.array = targetArray;
         data.object = {
-            ...documentSelector(profileId),
+            uuid: profileId,
             "$push.invitations": inviteId,
             "$addToSet.members": data.email
         };
@@ -646,7 +646,7 @@ async function acceptInvite(data) {
                     host: finalData.host,
                     array: "users",
                     object: {
-                        ...documentSelector(profileId),
+                        uuid: profileId,
                         memberAccount: object.uuid,
                         subscription: "6571fe530c48ef6970900a82"
                     }
