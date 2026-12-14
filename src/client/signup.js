@@ -38,7 +38,7 @@ export async function signUp(action) {
         array: "keys",
         object: {
             type: "user",
-            key: userObject._id,
+            key: userObject.uuid,
             roles: userObject.roles || [userObject["roles[]"]],
             email: credentials.email,
             password: credentials.password,
@@ -55,7 +55,7 @@ export async function signUp(action) {
     ) {
         user.execute = "db.object.create";
         const createdUser = await window.CoCreate.db.execute(user);
-        const userId = createdUser?.object?.[0]?.uuid ?? createdUser?.object?.uuid ?? userObject.uuid ?? userObject._id;
+        const userId = createdUser?.object?.[0]?.uuid ?? createdUser?.object?.uuid ?? userObject.uuid;
         if (userId !== undefined) {
             userKey.object.userId = userId;
             userKey.object.key = userId;
@@ -65,7 +65,7 @@ export async function signUp(action) {
             action,
             {
                 ...response,
-                success: !response?.error && Boolean(response?.object?.[0]?._id)
+                success: !response?.error && Boolean(response?.object?.[0]?.uuid)
             }
         );
     } else {
