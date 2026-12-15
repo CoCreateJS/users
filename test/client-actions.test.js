@@ -40,7 +40,7 @@ function createField(key) {
                 email: "test@example.com",
                 password: "secret",
                 token: "token-1",
-                _id: "user-1",
+                uuid: "user-1",
                 name: "Test User",
                 from: "sender@example.com",
                 origin: "",
@@ -59,7 +59,7 @@ function createForm() {
             "password",
             "username",
             "token",
-            "_id",
+            "uuid",
             "name",
             "from",
             "origin",
@@ -88,13 +88,25 @@ function setup(name, response, rejected = false, offline = false) {
         return response;
     };
     const [file, method] = featureFiles[name];
+    const socket = {
+        send,
+        getSockets: async () => [{ connected: !offline }],
+        key: "key-1",
+        host: "localhost",
+        clientId: "client-1",
+        userId: null,
+        token: "token-1",
+        serverOrganization: true,
+        listen: () => {},
+        organizationId: async () => "organization-1"
+    };
     const feature = evaluateModule(file, ["init", method], {
         Actions: {
             init: (value) => {
                 actions = Array.isArray(value) ? value : [value];
             }
         },
-        render: (value) => notifications.push(value),
+        renderNotification: (value) => notifications.push(value),
         Crud: {
             send,
             listen: () => {},
@@ -124,10 +136,13 @@ function setup(name, response, rejected = false, offline = false) {
         document: {
             cookie: "",
             querySelector: () => null,
-            querySelectorAll: () => []
+            querySelectorAll: () => [],
+            addEventListener: () => {},
+            removeEventListener: () => {}
         },
         navigator: { onLine: !offline },
         window: {
+            CoCreate: { socket, db: { execute: send } },
             navigator: { onLine: !offline },
             location: {
                 protocol: "https:",
@@ -148,16 +163,13 @@ test("registers one observer selector for each client action", () => {
         ["signUpSelector", "loadSignUp"],
         ["signInSelector", "loadSignIn"],
         ["inviteUserSelector", "loadInvite"],
-        ["acceptInviteSelector", "loadInvite"],
-        ["forgotPasswordSelector", "loadPassword"],
-        ["resetPasswordSelector", "loadPassword"],
-        ["signOutSelector", "loadSession"],
-        ["sessionSelector", "loadSession"],
-        ["userStatusSelector", "loadSession"]
+        ["passwordSelector", "loadPassword"],
+        ["sessionSelector", "loadSession"]
     ]) {
+        const selectorExpression = selector === "inviteUserSelector" ? "inviteSelector" : selector;
         assert.match(
             loaderSource,
-            new RegExp(`selector: ${selector},\\s*callback: ${loader}`)
+            new RegExp(`selector: ${selectorExpression},\\s*callback: ${loader}`)
         );
     }
 });
@@ -169,8 +181,8 @@ test("queries existing elements once and selects modules by matching selector", 
     );
     assert.match(loaderSource, /element\.matches\(signUpSelector\)/);
     assert.match(loaderSource, /element\.matches\(signInSelector\)/);
-    assert.match(loaderSource, /element\.matches\(inviteUserSelector\)/);
-    assert.match(loaderSource, /element\.matches\(forgotPasswordSelector\)/);
+    assert.match(loaderSource, /element\.matches\(inviteSelector\)/);
+    assert.match(loaderSource, /element\.matches\(passwordSelector\)/);
     assert.match(loaderSource, /element\.matches\(sessionSelector\)/);
 });
 
@@ -199,10 +211,10 @@ for (const name of Object.keys(featureFiles)) {
             });
             assert.equal(ended, Number(success));
             assert.equal(aborted, Number(!success));
-            assert.equal(notifications[0].selector, '[template~="notification"]');
-            assert.equal(notifications[0].data.status, success ? "success" : "error");
+            assert.equal(notifications[0].type, name);
+            assert.equal(notifications[0].status, success ? "success" : "error");
             if (name !== "signOut") {
-                assert.equal(notifications[0].data.message, "Server message");
+                assert.equal(notifications[0].message, "Server message");
             }
         });
     }
@@ -218,12 +230,12 @@ for (const name of Object.keys(featureFiles)) {
             abort: () => aborted++
         });
         assert.equal(aborted, 1);
-        assert.equal(notifications[0].data.message, "Connection failed");
+        assert.equal(notifications[0].message, "Connection failed");
     });
 }
 
 test("offline signup ends when the credential record is created", async () => {
-    const { actions } = setup("signUp", { object: [{ _id: "key-1" }] }, false, true);
+    const { actions } = setup("signUp", { object: [{ uuid: "key-1" }] }, false, true);
     let ended = false;
     await actions.find((action) => action.name === "signUp").callback({
         name: "signUp",
