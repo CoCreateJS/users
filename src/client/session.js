@@ -1,4 +1,4 @@
-import Actions from "@cocreate/actions";
+import { actions as Actions } from "@cocreate/elements";
 import Observer from "@cocreate/observer";
 import Config from "@cocreate/config";
 import { renderNotification } from "./renderNotification.js";

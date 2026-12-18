@@ -1,4 +1,4 @@
-import Actions from "@cocreate/actions";
+import { actions as Actions } from "@cocreate/elements";
 import Config from "@cocreate/config";
 import { renderNotification } from "./renderNotification.js";
 import { initSessionCookie, setSessionCookie } from "./sessionCookie.js";
