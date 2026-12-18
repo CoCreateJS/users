@@ -50,12 +50,12 @@
   },
   "dependencies": {
     "@cocreate/actions": "^3.0.2",
-    "@cocreate/config": "^3.0.1",
+    "@cocreate/config": "^3.0.2",
     "@cocreate/element-prototype": "^3.0.2",
     "@cocreate/elements": "^3.1.1",
     "@cocreate/render": "^3.1.1",
-    "@cocreate/cluster": "^4.1.1",
-    "@cocreate/utils": "^3.1.1"
+    "@cocreate/cluster": "^4.1.2",
+    "@cocreate/utils": "^3.2.0"
   },
   "devDependencies": {
     "@cocreate/webpack": "^3.0.2"
