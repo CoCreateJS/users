@@ -66,7 +66,6 @@
     "@cocreate/config@1.13.4": true,
     "@cocreate/element-prototype@1.31.4": true,
     "@cocreate/elements@1.42.9": true,
-    "@cocreate/filter@1.33.6": true,
     "@cocreate/indexeddb@1.23.4": true,
     "@cocreate/observer@1.19.0": true,
     "@cocreate/render@1.46.1": true,
