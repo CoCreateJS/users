@@ -1,5 +1,4 @@
 import { actions as Actions } from "@cocreate/elements";
-import Elements from "@cocreate/elements";
 import { renderNotification } from "./renderNotification.js";
 
 const successMessages = {
@@ -9,9 +8,9 @@ const successMessages = {
 export async function signUp(action) {
     if (!action.form) throw new Error("A form is required");
 
-    const data = await Elements.getData(action.form);
-    const user = data[0];
-    if (!user) throw new Error("No user data was found in the signup form");
+    const object = await action.form.getData("");
+    if (!object || !Object.keys(object).length) throw new Error("No user data was found in the signup form");
+    const user = { array: action.form.getAttribute("array"), object };
 
     const userObject = Array.isArray(user.object)
         ? (user.object[0] ||= {})

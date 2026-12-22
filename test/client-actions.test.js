@@ -71,6 +71,8 @@ function createForm() {
         [...selector.matchAll(/key="([^"]+)"/g)].map((match) => match[1]);
 
     return {
+        getAttribute: (name) => name === "array" ? "contacts" : null,
+        getData: async () => ({ email: "test@example.com", password: "secret" }),
         querySelector: (selector) => fields.get(keysInSelector(selector)[0]) || null,
         querySelectorAll: (selector) =>
             keysInSelector(selector)
@@ -116,14 +118,6 @@ function setup(name, response, rejected = false, offline = false) {
                 key: "key-1",
                 host: "localhost"
             }
-        },
-        Elements: {
-            getData: async () => [
-                {
-                    array: "contacts",
-                    object: { email: "test@example.com", password: "secret" }
-                }
-            ]
         },
         Config: {
             get: (key) => config.get(key),
