@@ -3,10 +3,9 @@ import "../index.css";
 
 const signUpSelector = '[actions*="signUp"]';
 const signInSelector = '[actions*="signIn"]';
-const signOutSelector = '[actions*="signOut"]';
 const inviteSelector = '[actions*="inviteUser"], [actions*="acceptInvite"]';
 const passwordSelector = '[actions*="forgotPassword"], [actions*="resetPassword"]';
-const sessionSelector = [signOutSelector, "[session]", "[user-status]"].join(", ");
+const sessionSelector = '[session], [user-status]';
 
 const clientSelector = [
     signUpSelector,
@@ -134,10 +133,6 @@ const CoCreateUser = {
     resetPassword: (...args) =>
         import(/* webpackChunkName: "users-password" */ "./password.js").then(
             (module) => module.resetPassword(...args)
-        ),
-    signOut: (...args) =>
-        import(/* webpackChunkName: "users-session" */ "./session.js").then(
-            (module) => module.signOut(...args)
         ),
     setSessionCookie: (...args) =>
         import(/* webpackChunkName: "users-session" */ "./session.js").then(

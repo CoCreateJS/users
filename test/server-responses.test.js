@@ -59,7 +59,7 @@ function fixture({ readObjects } = {}) {
         }
     };
     init(server);
-    for (const name of ['signUp', 'signIn', 'signOut', 'userStatus', 'checkSession',
+    for (const name of ['signUp', 'signIn', 'userStatus', 'checkSession',
         'inviteUser', 'acceptInvite', 'forgotPassword', 'resetPassword']) {
         handlers.set(name, payload => server[name].execute(payload));
     }
@@ -134,17 +134,10 @@ test('signup credentials and profile writes retain trusted scope without nested 
     assert.equal(replies[0].success, true);
 });
 
-test('signOut removes only the authenticated client session from the user key', async () => {
+test('server does not register a signOut handler', () => {
     const f = fixture();
-    f.socket.userId = 'record';
-    const otherConnection = { id: 'other-socket', clientId: 'client', userId: 'record', expires: Date.now() + 60000 };
-    f.clientSockets.set(otherConnection.id, otherConnection);
-    await f.handlers.get('signOut')(request('signOut'));
-    const update = f.requests.find(entry => entry.execute === 'db.object.update');
-    assert.deepEqual(update.object.$update.$unset, { 'clients.client.session': true });
-    assert.equal(f.socket.userId, null);
-    assert.deepEqual(f.deletedSockets, ['other-socket']);
-    assert.equal(f.sent.find(entry => entry.execute === 'signOut').success, true);
+    assert.equal(f.handlers.has('signOut'), false);
+    assert.equal(f.handlers.has('users.signOut'), false);
 });
 
 test('successful legacy password identity sign-in upgrades its type and stores only a client session hash', async () => {

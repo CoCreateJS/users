@@ -45,7 +45,6 @@ export { default } from "./client/index.js";
  * [
  *   "[actions*=\"signUp\"]",
  *   "[actions*=\"signIn\"]",
- *   "[actions*=\"signOut\"]",
  *   "[actions*=\"inviteUser\"], [actions*=\"acceptInvite\"]",
  *   "[actions*=\"forgotPassword\"], [actions*=\"resetPassword\"]"
  * ]

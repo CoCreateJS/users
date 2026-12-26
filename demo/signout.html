@@ -40,9 +40,17 @@
                 </div>
                 <div
                     class="padding:25px background:gainsboro background:#444@dark text-align:left">
-                    <button actions="signOut" href="./signin.html">
-                        Sign Out
-                    </button>
+                    <form data-prefix="socket">
+                        <input type="hidden" socket-key="execute" value="session" />
+                        <input type="hidden" socket-key="session.scope" value="client" />
+                        <input
+                            type="hidden"
+                            socket-key="session.status"
+                            value="false"
+                            value-type="boolean"
+                            value-evaluate="false" />
+                        <a actions="send" href="./signin.html">Sign Out</a>
+                    </form>
                 </div>
             </div>
         </div>

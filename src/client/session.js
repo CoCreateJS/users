@@ -1,43 +1,9 @@
-import { actions as Actions } from "@cocreate/elements";
 import Observer from "@cocreate/observer";
 import Config from "@cocreate/config";
-import { renderNotification } from "./renderNotification.js";
 import { initSessionCookie, setSessionCookie } from "./sessionCookie.js";
-
-const successMessages = {
-    signOut: "Successfully logged out"
-};
 
 let initialized = false;
 let checkSessionTimeout;
-
-export async function signOut(action) {
-    if (window.CoCreate?.socket?.send) {
-        try {
-            await window.CoCreate.socket.send({
-                execute: "signOut",
-                userId: Config.get("userId"),
-                clientId: window.CoCreate.socket.clientId,
-                token: Config.get("token")
-            });
-        } catch (error) {
-            console.warn("[@cocreate/users] Server sign-out failed", error);
-        }
-    }
-    Config.delete("userId");
-    Config.delete("token");
-    setSessionCookie(null);
-
-    if (window.CoCreate?.socket) {
-        window.CoCreate.socket.userId = null;
-        if (window.CoCreate.socket.token) window.CoCreate.socket.token = null;
-    }
-
-    finishAction(action, {
-        success: true,
-        message: "Successfully logged out"
-    });
-}
 
 export function updateUserStatus(data) {
     if (
@@ -149,24 +115,6 @@ function checkSession() {
     }, 500);
 }
 
-function finishAction(action, response = {}) {
-    const success = response.success === true && !response.error;
-    if (!success) action.abort();
-
-    renderNotification({
-        type: action.name,
-        status: success ? "success" : "error",
-        message:
-            response.message ||
-            (success
-                ? successMessages[action.name]
-                : "Unable to complete the request. Please try again."),
-        success
-    });
-
-    if (success) action.end(response);
-}
-
 let listening = false;
 function initSocket() {
     if (listening) return;
@@ -184,22 +132,6 @@ export function init() {
 
     initSessionCookie();
     initSocket();
-    Actions.init({
-        name: "signOut",
-        endEvent: "signOut",
-        callback: async (action) => {
-            try {
-                signOut(action);
-            } catch (error) {
-                finishAction(action, {
-                    success: false,
-                    message:
-                        error.message ||
-                        "Unable to complete the request. Please try again."
-                });
-            }
-        }
-    });
     initSession();
     Observer.init({
         name: "CoCreateUserSessionAddedNodes",
@@ -212,7 +144,6 @@ export function init() {
 export default {
     init,
     setSessionCookie,
-    signOut,
     updateUserStatus,
     redirect,
     initSession,

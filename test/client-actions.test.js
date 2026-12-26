@@ -10,7 +10,6 @@ const loaderSource = readFileSync(
 const featureFiles = {
     signUp: ["signup.js", "signUp"],
     signIn: ["signin.js", "signIn"],
-    signOut: ["session.js", "signOut"],
     inviteUser: ["invite.js", "inviteUser"],
     acceptInvite: ["invite.js", "acceptInvite"],
     forgotPassword: ["password.js", "forgotPassword"],
@@ -181,7 +180,7 @@ test("queries existing elements once and selects modules by matching selector", 
 });
 
 for (const name of Object.keys(featureFiles)) {
-    for (const success of name === "signOut" ? [true] : [true, false]) {
+    for (const success of [true, false]) {
         test(`${name} ${success ? "ends" : "aborts"} and renders a notification`, async () => {
             const response = {
                 success,
@@ -207,13 +206,10 @@ for (const name of Object.keys(featureFiles)) {
             assert.equal(aborted, Number(!success));
             assert.equal(notifications[0].type, name);
             assert.equal(notifications[0].status, success ? "success" : "error");
-            if (name !== "signOut") {
-                assert.equal(notifications[0].message, "Server message");
-            }
+            assert.equal(notifications[0].message, "Server message");
         });
     }
 
-    if (name === "signOut") continue;
     test(`${name} aborts a rejected request`, async () => {
         const { actions, notifications } = setup(name, {}, true);
         let aborted = 0;

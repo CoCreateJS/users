@@ -348,39 +348,6 @@ async function signIn(data) {
     }
 }
 
-async function signOut(data) {
-    if (!server?.db || !server.authenticate?.execute || !isClientId(data?.clientId) || !data?.userId || typeof data.token !== "string") return;
-    const socket = server.socket?.get(data.socketId);
-    const authPayload = {
-        organizationId: data.organizationId, host: data.host,
-        userId: data.userId, clientId: data.clientId
-    };
-    await server.authenticate.execute(authPayload, data.token, socket);
-    if (!authPayload.userId) return;
-    const userId = authPayload.userId;
-    const result = await server.db.execute({
-        execute: "db.object.update", host: data.host,
-        organizationId: data.organizationId, array: "keys",
-        object: { $update: { $unset: { [`clients.${data.clientId}.session`]: true } } },
-        filter: { query: { userId, type: "user" }, limit: 1 }
-    });
-    const success = result?.success !== false && !result?.error;
-    if (success) {
-        await retireClientSockets(data.organizationId, data.clientId, userId, data.socketId, true);
-        if (socket?.userId === userId) {
-            socket.userId = null;
-            socket.expires = null;
-            socket.apiKey = null;
-            socket.authenticated = false;
-        }
-        server.send({
-            ...connectionFields(data), execute: "updateUserStatus",
-            userId, userStatus: "offline", organizationId: data.organizationId
-        });
-    }
-    server.send({ ...connectionFields(data), execute: "signOut", success });
-}
-
 /**
  * Updates dynamic user activity indicators ('online', 'offline', 'idle').
  * @private
@@ -809,7 +776,6 @@ export function init(serverInstance) {
     const operations = {
         signUp,
         signIn,
-        signOut,
         userStatus,
         checkSession,
         inviteUser,
